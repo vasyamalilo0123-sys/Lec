@@ -40,7 +40,7 @@ STYLE = dict(
     fade_min=0.004, fade_max=0.020,
     top_vol=0.014, fringe_vol=0.027,
     sweep=0.62,           # частка бічного зачосу (у +X — ліворуч для героя)
-    root_radius=38e-6, tip_radius=11e-6,
+    root_radius=38e-6, tip_radius=26e-6,
 )
 
 
@@ -332,7 +332,7 @@ def build_hair(hd, quality=1.0, style=STYLE, seed=5):
     # --- напрямні ------------------------------------------------------------
     ng = int(style["guides"] * (0.5 + 0.5 * quality))
     # більше напрямних там, де волосся довге
-    pg = 0.35 + F["long_w"]
+    pg = 1.0 - 0.35 * F["long_w"]
     gi_roots = rng.choice(n, size=min(ng, n), replace=False, p=pg / pg.sum())
     GP, GN = R[gi_roots], RN[gi_roots]
     GF = {k: v[gi_roots] for k, v in F.items()}
@@ -353,6 +353,24 @@ def build_hair(hd, quality=1.0, style=STYLE, seed=5):
     KG = 10
     G = _walk(hd, GP, GN, f0, gL, gvol, KG, rng, field=field, flick=flick, wave=wave,
               lift_pow=2.4 + 1.4 * GF["fringe"])
+    # --- пасма другого рівня: сусідні напрямні зливаються в «пера» ----------
+    lg = np.nonzero(gL > 0.028)[0]
+    if len(lg) > 30:
+        ns = max(8, len(lg) // 7)
+        sup = rng.choice(lg, size=ns, replace=False)
+        kds = KDTree(ns)
+        for i, gi_ in enumerate(sup):
+            kds.insert(Vector(GP[gi_]), i)
+        kds.balance()
+        own = np.array([sup[kds.find(Vector(GP[g]))[1]] for g in lg])
+        sK = np.linspace(0.0, 1.0, KG + 1)[None, :, None]
+        dR = (GP[lg] - GP[own])[:, None, :]
+        shape = G[own] + dR                       # форма «старшого» пасма від власного кореня
+        a = rng.uniform(0.35, 0.75, len(lg))[:, None, None]
+        b = rng.uniform(0.30, 0.70, len(lg))[:, None, None]
+        Gl = G[lg] * (1.0 - a * sK) + shape * (a * sK) - dR * b * sK ** 1.3
+        Gl[:, 0] = G[lg][:, 0]
+        G[lg] = Gl
     t1 = time.time()
 
     # --- волосини довкола напрямних -----------------------------------------
@@ -703,7 +721,8 @@ def add_groom(H, quality=1.0, style=None, seed=5, scalp_shade=True):
     hmat = hair_material("HeroHair")
     dmat = hair_material("HeroBrow", melanin=0.93, redness=0.12, roughness=0.38, random_color=0.06)
     r0, r1 = st["root_radius"], st["tip_radius"]
-    hair = make_curves("Hero_Hair", hair_groups, [(r0, r1), (r0, r1 * 1.6)], hmat)
+    # стрижене волосся має тупий зріз: кінчик майже тієї ж товщини
+    hair = make_curves("Hero_Hair", hair_groups, [(r0, r1), (r0, r1)], hmat)
     brows = make_curves("Hero_Brows", [build_brows(hd, quality)], (40e-6, 12e-6), dmat)
     lashes = make_curves("Hero_Lashes", [build_lashes(hd, quality)], (32e-6, 7e-6), dmat)
     stubble = make_curves("Hero_Stubble", [build_stubble(hd, quality)], (36e-6, 20e-6), dmat)

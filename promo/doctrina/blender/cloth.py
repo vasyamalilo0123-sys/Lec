@@ -14,7 +14,7 @@ from mathutils.bvhtree import BVHTree
 
 import looks, wardrobe
 
-VERSION = "c7"
+VERSION = "c8"
 CACHE_DIR = "/home/user/Lec/promo/doctrina/cache"
 
 DESK_TOP_Z = 0.74
@@ -25,18 +25,19 @@ TOP = dict(
     collar_drop=-0.008,       # горловина вище суглоба шиї на стільки (ззаду)
     collar_tilt=28.0,        # нахил площини горловини: спереду нижче
     cuff_back=0.012,         # край манжети відносно зап'ястка (до ліктя)
-    off_torso=0.021, off_sleeve=0.016, off_cuff=0.0065, off_hem=0.017, off_collar=0.0065,
+    off_torso=0.026, off_sleeve=0.019, off_cuff=0.0065, off_hem=0.024, off_collar=0.0065,
     band_cuff=0.050, band_hem=0.055, band_collar=0.020,
-    pin_cuff=1.0, pin_hem=0.9, pin_collar=1.0,
-    grow=-0.075,             # запас тканини: довжини спокою на 7.5 % більші
-    mass=0.32, tension=28.0, compression=28.0, shear=16.0, bending=2.2,
-    thickness=0.0034,
+    pin_cuff=1.0, pin_hem=0.0, pin_collar=1.0,
+    elastic=0.10,            # резинка низу: вільна, але стягнута
+    grow=-0.09,              # запас тканини: довжини спокою на 9 % більші
+    mass=0.32, tension=28.0, compression=28.0, shear=16.0, bending=1.6,
+    thickness=0.0034, distance=0.0045,
     color=(0.36, 0.345, 0.32),
 )
 BOTTOM = dict(
     waist_z=0.995, ankle_z=0.108,
     off_leg=0.016, off_waist=0.0075, off_ankle=0.024,
-    band_waist=0.035, pin_waist=1.0,
+    band_waist=0.035, pin_waist=1.0, elastic=0.0,
     grow=-0.05,
     mass=0.4, tension=40.0, compression=40.0, shear=25.0, bending=4.0,
     thickness=0.0022,
@@ -106,7 +107,7 @@ def _dominant_bm(ob, bm):
     return out
 
 
-def _bisect(ob, cuts):
+def _bisect(ob, cuts, merge=0.0065):
     """cuts: список (точка, нормаль, фільтр_вершини(co, домінантна_група)).
     Відрізає все з боку нормалі; ріже лише геометрію, що проходить фільтр."""
     bm = bmesh.new()
@@ -157,6 +158,10 @@ def _bisect(ob, cuts):
                             acc[gi] = acc.get(gi, 0.0) + w
                 for gi, w in acc.items():
                     v[dl][gi] = w / cnt
+    # надто щільні ділянки сітки тіла (соски, пупок) дають важкі «вузли» тканини
+    bm.verts.ensure_lookup_table()
+    inner = [v for v in bm.verts if not v.is_boundary]
+    bmesh.ops.remove_doubles(bm, verts=inner, dist=merge)
     bm.to_mesh(ob.data)
     bm.free()
     ob.data.update()
@@ -223,6 +228,7 @@ def _shape_pattern(ob, classes, region_off, grow_mask=None):
     off = [region_off(co[i], dom[i]) for i in range(n)]
     pin = [0.0] * n
     rib = [0.0] * n
+    band = [0.0] * n
     ribvec = [(1.0, 0.0, 0.0)] * n
     unclassified = set(boundary)
     for c in classes:
@@ -246,8 +252,10 @@ def _shape_pattern(ob, classes, region_off, grow_mask=None):
             off[i] = c["off"] * (1 - f) + off[i] * f
             pw = c["pin"] * (1.0 - _smoothstep(c["band"] * 0.55, c["band"], d[i]))
             pin[i] = max(pin[i], pw)
-            if d[i] <= c["band"]:
-                rib[i] = 1.0
+            rb = 1.0 - _smoothstep(c["band"] - 0.007, c["band"] + 0.009, d[i])
+            band[i] = max(band[i], 1.0 - _smoothstep(c["band"] * 0.7, c["band"] + 0.02, d[i]))
+            if rb > 0.0:
+                rib[i] = max(rib[i], rb)
                 r = co[i] - P
                 r = r - A * r.dot(A)
                 ang = math.atan2(r.dot(ref2), r.dot(ref))
@@ -290,7 +298,7 @@ def _shape_pattern(ob, classes, region_off, grow_mask=None):
     for i in range(n):
         if pin[i] > 0.001:
             vg_pin.add([i], pin[i], "REPLACE")
-        g = 1.0 - min(1.0, pin[i] * 1.5)
+        g = 1.0 - band[i]
         if grow_mask is not None:
             g *= grow_mask(co[i], dom[i])
         vg_grow.add([i], max(0.0, g), "REPLACE")
@@ -322,11 +330,11 @@ def _add_cloth(ob, rig, P, quality, coll_quality, self_collision=True):
     s.vertex_group_mass = "_pin"
     s.pin_stiffness = 1.0
     s.vertex_group_shrink = "_grow"
-    s.shrink_min = 0.0
+    s.shrink_min = P.get("elastic", 0.0)
     s.shrink_max = P["grow"]
     cs = c.collision_settings
     cs.use_collision = True
-    cs.distance_min = 0.0035
+    cs.distance_min = P.get("distance", 0.0035)
     cs.collision_quality = coll_quality
     cs.friction = 12.0
     cs.use_self_collision = self_collision
@@ -432,7 +440,15 @@ def _pattern_top(H, P, levels):
             band=P["band_cuff"], off=P["off_cuff"], pin=P["pin_cuff"],
             rib_axis=(p0, d), ribs_per_m=250))
     _shape_pattern(ob, classes, region_off)
+    _edge_stats(ob)
     return ob
+
+
+def _edge_stats(ob):
+    me = ob.data
+    L = sorted((me.vertices[a].co - me.vertices[b].co).length for a, b in me.edge_keys)
+    print("cloth: %s edges min %.1f mm, 5%% %.1f, median %.1f, max %.1f"
+          % (ob.name, L[0] * 1000, L[len(L) // 20] * 1000, L[len(L) // 2] * 1000, L[-1] * 1000))
 
 
 def _pattern_bottom(H, P, levels):
@@ -458,7 +474,8 @@ def _pattern_bottom(H, P, levels):
     def region_off(co, g):
         # нижче коліна — пряма «труба», ширша за гомілку
         k = _smoothstep(P["ankle_z"], knee_z, co.z)
-        return P["off_ankle"] * (1 - k) + P["off_leg"] * k
+        o = P["off_ankle"] * (1 - k) + P["off_leg"] * k
+        return o * (1 - 0.45 * _smoothstep(0.84, 0.92, co.z))
 
     classes = [
         dict(name="waist", pick=lambda co, g: abs(co.z - P["waist_z"]) < 0.004,
@@ -676,7 +693,7 @@ def _key(H, quality, params):
         q = pb.rotation_quaternion
         if q.w < 0:
             q = -q
-        h.update(("%s:%.4f,%.4f,%.4f,%.4f;" % (pb.name, q.w, q.x, q.y, q.z)).encode())
+        h.update(("%s:%.3f,%.3f,%.3f,%.3f;" % (pb.name, q.w + 0.0, q.x + 0.0, q.y + 0.0, q.z + 0.0)).encode())
     h.update(str([round(x, 4) for row in rig.matrix_world for x in row]).encode())
     co = np.empty(len(body.data.vertices) * 3, dtype=np.float32)
     body.data.vertices.foreach_get("co", co)
@@ -684,7 +701,10 @@ def _key(H, quality, params):
     # форма тіла нижче шиї (зміни обличчя кеш не скидають)
     neck_z = H["joints"]["neck"].z
     sel = co[co[:, 2] < neck_z + 0.02]
-    h.update(np.round(sel, 4).tobytes())
+    h.update(np.round(sel, 3).tobytes())
+    print("cloth: key parts pose=%s body=%s" % (
+        hashlib.sha1(str([[round(c, 3) for c in pb.rotation_quaternion] for pb in rig.pose.bones]).encode()).hexdigest()[:6],
+        hashlib.sha1(np.round(sel, 3).tobytes()).hexdigest()[:6]))
     return h.hexdigest()[:16]
 
 
@@ -732,6 +752,10 @@ def dress(H, cache_dir=CACHE_DIR, quality=1.0, top=None, bottom=None, sim=None,
               % (len(ob_t.data.vertices), len(ob_b.data.vertices)))
         m_t = _add_cloth(ob_t, rig, Pt, Ps["quality"], Ps["coll_quality"])
         m_b = _add_cloth(ob_b, rig, Pb, Ps["quality"], Ps["coll_quality"])
+        ob_b.modifiers.new("Collision", "COLLISION")
+        ob_b.collision.thickness_outer = 0.003
+        ob_b.collision.thickness_inner = 0.01
+        ob_b.collision.cloth_friction = 10.0
         co_t, co_b = _simulate(H, [(ob_t, m_t), (ob_b, m_b)], Ps)
         data = dict(top=_dump(ob_t, co_t), bot=_dump(ob_b, co_b))
         bpy.data.objects.remove(ob_t)
@@ -778,7 +802,7 @@ def covered_set(H, Pt=TOP, Pb=BOTTOM):
             side = g[-1]
             if side in cuffs:
                 p0, d = cuffs[side]
-                if (co - p0).dot(d) < -0.004:
+                if (co - p0).dot(d) < -0.035:
                     out.add(v.index)
             else:
                 out.add(v.index)
