@@ -22,21 +22,21 @@ UI = os.path.join(ROOT, "ui", "png")
 
 SHOTS = {
     # 1. Загальний план: ніч, стіл, лампа, місто за вікном, герой спиною до нас
-    "wide": dict(cam=(-1.20, -1.62, 1.40), look=(0.10, -0.05, 1.00), lens=30, fstop=2.0,
-                 focus="phone", screen="03-question.png", glow=0.9,
-                 glow_color=(0.80, 0.86, 1.0)),
+    "wide": dict(cam=(-1.20, -1.62, 1.40), look=(0.10, -0.05, 1.00), lens=30, fstop=1.4,
+                 focus="phone", screen="03-question.png", glow=1.4,
+                 glow_color=(0.80, 0.86, 1.0), lamp=75.0, lamp_cone=108, fill=16.0, rim=150.0),
     # 2. Через плече: екран із питанням у різкості
     "ots": dict(cam=(0.30, -0.66, 1.275), look=(0.035, -0.03, 0.945), lens=70, fstop=2.2,
                 focus="phone", screen="03-question.png", glow=0.9,
                 glow_color=(0.80, 0.86, 1.0)),
     # 3. Макро: великий палець над правильною відповіддю
-    "macro": dict(cam=(-0.105, -0.115, 1.005), look=(0.045, -0.02, 0.925), lens=85, fstop=2.8,
-                  focus="thumb", screen="05-question-correct.png", glow=1.3,
-                  glow_color=(0.55, 1.0, 0.75)),
+    "macro": dict(cam_phone=(-0.105, -0.120, 0.165), look_phone=(0.002, 0.004, 0.002),
+                  lens=85, fstop=3.2, focus="look", screen="04-question-selected.png",
+                  glow=1.1, glow_color=(1.0, 0.86, 0.62), lamp=40.0),
     # 4. Спереду: обличчя у світлі екрана
-    "front": dict(cam=(-0.42, 0.78, 0.90), look=(0.0, -0.12, 1.06), lens=58, fstop=1.6,
-                  focus="phone", screen="05-question-correct.png", glow=1.3,
-                  glow_color=(0.72, 1.0, 0.84), lamp=16.0, exposure=-1.45, rim=150.0),
+    "front": dict(cam=(-0.30, 0.80, 0.90), look=(0.02, -0.12, 1.06), lens=58, fstop=1.6,
+                  focus="phone", screen="05-question-correct.png", glow=1.6,
+                  glow_color=(0.70, 1.0, 0.85), lamp=7.0, exposure=-1.5, rim=170.0, fill=10.0),
 }
 
 
@@ -125,6 +125,11 @@ def make_camera(S, spec):
     cd.clip_end = 2000
     ob = bpy.data.objects.new("Cam", cd)
     bpy.context.scene.collection.objects.link(ob)
+    bpy.context.view_layer.update()
+    if "cam_phone" in spec:
+        Mp = S["phone"].matrix_world
+        spec = dict(spec, cam=tuple(Mp @ Vector(spec["cam_phone"])),
+                    look=tuple(Mp @ Vector(spec["look_phone"])))
     rt.look_at(ob, spec["cam"], spec["look"])
     bpy.context.view_layer.update()
     H = S["hero"]
@@ -138,6 +143,8 @@ def make_camera(S, spec):
         p = rig.matrix_world @ rig.pose.bones["head"].matrix @ (
             rig.data.bones["head"].matrix_local.inverted()
             @ ((H["joints"]["l-eye"] + H["joints"]["r-eye"]) / 2))
+    elif f == "look":
+        p = Vector(spec["look"])
     else:
         p = Vector(f)
     fwd = (Vector(spec["look"]) - Vector(spec["cam"])).normalized()
@@ -150,6 +157,7 @@ def render(S, name, spec, sc):
     S["glow"].data.energy = spec.get("glow", 0.9)
     S["glow"].data.color = spec.get("glow_color", (0.8, 0.86, 1.0))
     S["env"]["lamp_light"].data.energy = spec.get("lamp", 50.0)
+    S["env"]["lamp_light"].data.spot_size = math.radians(spec.get("lamp_cone", 84))
     S["rim"].data.energy = spec.get("rim", 90.0)
     S["fill"].data.energy = spec.get("fill", 30.0)
     sc.view_settings.exposure = spec.get("exposure", -1.25)

@@ -651,7 +651,7 @@ def _dump(ob, co):
                 uv=uv.reshape(-1, 2), rib=rib, ribvec=rv.reshape(-1, 3), sm=smw)
 
 
-def _mesh_from(name, d, smooth_iters=6):
+def _mesh_from(name, d, smooth_iters=4):
     me = bpy.data.meshes.new(name)
     nv, nl, nf = len(d["co"]), len(d["loop_verts"]), len(d["loop_total"])
     me.vertices.add(nv)
@@ -677,7 +677,7 @@ def _mesh_from(name, d, smooth_iters=6):
         bm.from_mesh(me)
         bm.verts.ensure_lookup_table()
         for k in range(smooth_iters):
-            vs = [v for v in bm.verts if smw[v.index] * smooth_iters > k and not v.is_boundary]
+            vs = [v for v in bm.verts if smw[v.index] * smooth_iters >= k + 0.75 and not v.is_boundary]
             if vs:
                 bmesh.ops.smooth_vert(bm, verts=vs, factor=0.5, use_axis_x=True,
                                       use_axis_y=True, use_axis_z=True)
@@ -782,8 +782,8 @@ def _key(H, quality, params):
     return h.hexdigest()[:16]
 
 
-def _finish(name, data, rig, material, thickness, subsurf=2):
-    me = _mesh_from(name, data)
+def _finish(name, data, rig, material, thickness, subsurf=2, smooth=4):
+    me = _mesh_from(name, data, smooth)
     ob = bpy.data.objects.new(name, me)
     bpy.context.scene.collection.objects.link(ob)
     ob.parent = rig          # координати — у просторі арматури
@@ -799,7 +799,7 @@ def _finish(name, data, rig, material, thickness, subsurf=2):
 
 
 def dress(H, cache_dir=CACHE_DIR, quality=1.0, top=None, bottom=None, sim=None,
-          force=False, hide_body=True):
+          force=False, hide_body=True, smooth=4):
     """Одягнути героя. Повертає dict(top=obj, trousers=obj, cached=bool, seconds=float)."""
     Pt = dict(TOP); Pt.update(top or {})
     Pb = dict(BOTTOM); Pb.update(bottom or {})
@@ -845,9 +845,9 @@ def dress(H, cache_dir=CACHE_DIR, quality=1.0, top=None, bottom=None, sim=None,
         np.savez_compressed(path, **flat)
         print("cloth: cache saved", path)
     g_top = _finish("Hero_Sweatshirt", data["top"], rig, top_material(Pt["color"]),
-                    Pt["thickness"])
+                    Pt["thickness"], smooth=smooth)
     g_bot = _finish("Hero_Trousers", data["bot"], rig, bottom_material(Pb["color"]),
-                    Pb["thickness"])
+                    Pb["thickness"], smooth=smooth)
     if hide_body and "_hidden" not in body.vertex_groups:
         wardrobe.hide_under(body, covered_set(H, Pt, Pb), rings=2)
     return dict(top=g_top, trousers=g_bot, cached=cached, seconds=time.time() - t0,
