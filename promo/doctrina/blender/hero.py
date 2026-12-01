@@ -140,11 +140,14 @@ def build(pose=None, phone_obj=None, subsurf=2, hair=True, quality=1.0, garments
                                4: (16, 22, 12, -3), 5: (20, 24, 12, -8)})
 
     # погляд — на екран телефона
+    # (ціль відсунуто за телефон: на 30 см очі сходяться так, що в кадрі це
+    # читається як косоокість)
     Cl = rig.matrix_world.inverted() @ C
+    bpy.context.view_layer.update()
+    mid = (rig.pose.bones["eye.L"].head + rig.pose.bones["eye.R"].head) / 2
+    far = mid + (Cl - mid).normalized() * 1.6
     for en in ("eye.L", "eye.R"):
-        if en in rig.pose.bones:
-            bpy.context.view_layer.update()
-            rt._aim(rig, en, Cl - rig.pose.bones[en].head)
+        rt.aim_axis(rig, en, (0, -1, 0), far - rig.pose.bones[en].head)
 
     rt.parent_to_bone_keep(phone_obj, rig, "wrist.R", M_rest)
     bpy.context.view_layer.update()

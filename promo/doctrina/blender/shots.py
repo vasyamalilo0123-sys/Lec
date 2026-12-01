@@ -14,6 +14,8 @@ import phone as phonemod
 import hero as heromod
 import rigtools as rt
 
+USE_CLOTH = os.environ.get("DOCTRINA_CLOTH", "1") == "1"
+
 ROOT = os.path.dirname(HERE)
 OUT = os.path.join(ROOT, "out")
 UI = os.path.join(ROOT, "ui", "png")
@@ -32,9 +34,9 @@ SHOTS = {
                   focus="thumb", screen="05-question-correct.png", glow=1.3,
                   glow_color=(0.55, 1.0, 0.75)),
     # 4. Спереду: обличчя у світлі екрана
-    "front": dict(cam=(-0.50, 0.72, 0.99), look=(0.02, -0.26, 1.14), lens=85, fstop=1.8,
-                  focus="face", screen="05-question-correct.png", glow=1.6,
-                  glow_color=(0.60, 1.0, 0.78)),
+    "front": dict(cam=(-0.42, 0.78, 0.90), look=(0.0, -0.12, 1.06), lens=58, fstop=1.6,
+                  focus="phone", screen="05-question-correct.png", glow=1.3,
+                  glow_color=(0.72, 1.0, 0.84), lamp=16.0, exposure=-1.45, rim=150.0),
 }
 
 
@@ -50,7 +52,8 @@ def setup_render(scale, samples, exposure=-1.25):
     sc.cycles.max_bounces = 6
     sc.cycles.diffuse_bounces = 3
     sc.cycles.glossy_bounces = 4
-    sc.cycles.transparent_max_bounces = 8
+    sc.cycles.transparent_max_bounces = 12
+    sc.cycles_curves.subdivisions = 3
     sc.cycles.caustics_reflective = False
     sc.cycles.caustics_refractive = False
     sc.cycles.sample_clamp_indirect = 8.0
@@ -90,8 +93,18 @@ def build(screen="03-question.png", quality=1.0):
         bpy.context.scene.world = bpy.data.worlds.new("World")
     env = envmod.build_env()
     ph = phonemod.build_phone(os.path.join(UI, screen), screen_strength=3.2)
-    H = heromod.build(phone_obj=ph, subsurf=2, quality=quality)
+    H = heromod.build(phone_obj=ph, subsurf=2, quality=quality, hair=False,
+                      garments=not USE_CLOTH)
+    if USE_CLOTH:
+        import cloth as clothmod
+        H.update(clothmod.dress(H, quality=quality))
+    import groom as groommod
+    H["groom"] = groommod.add_groom(H, quality=quality)
     glow = phonemod.add_screen_glow(ph, power=0.9)
+    # лампа світить на стіл, а не в обличчя: вужчий конус із м'яким краєм
+    ll = env["lamp_light"].data
+    ll.spot_size = math.radians(84)
+    ll.spot_blend = 0.6
     # контрове холодне світло від вікна: окреслює плечі й волосся
     rim = area("RimWindow", (0.75, 1.15, 1.75), (0.0, -0.40, 1.15), 90.0,
                (0.45, 0.62, 1.0), size=1.1, size_y=1.3)
@@ -136,6 +149,10 @@ def render(S, name, spec, sc):
     phonemod.set_screen(S["phone"], os.path.join(UI, spec["screen"]))
     S["glow"].data.energy = spec.get("glow", 0.9)
     S["glow"].data.color = spec.get("glow_color", (0.8, 0.86, 1.0))
+    S["env"]["lamp_light"].data.energy = spec.get("lamp", 50.0)
+    S["rim"].data.energy = spec.get("rim", 90.0)
+    S["fill"].data.energy = spec.get("fill", 30.0)
+    sc.view_settings.exposure = spec.get("exposure", -1.25)
     cam = make_camera(S, spec)
     sc.camera = cam
     sc.render.filepath = os.path.join(OUT, "shot_%s.png" % name)

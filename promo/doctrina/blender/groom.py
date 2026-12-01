@@ -180,7 +180,7 @@ def scalp_fields(hd, P, rng_phases, style=STYLE):
     dens = np.where(ear, 0.0, dens)
     top_w = _ss(26.0, 52.0, el)
     front_w = 1.0 - _ss(40.0, 58.0, a)
-    long_w = np.maximum(top_w, front_w * _ss(0.0, 5.0, el - hl))
+    long_w = np.maximum(top_w, front_w)
     # довжини
     fr = front_w * (1.0 - _ss(44.0, 62.0, el))            # чубчик біля лінії чола
     back = _ss(95.0, 145.0, a) * _ss(28.0, 58.0, el)      # маківка й потилиця згори
@@ -190,7 +190,8 @@ def scalp_fields(hd, P, rng_phases, style=STYLE):
     L_fade = style["fade_min"] + (style["fade_max"] - style["fade_min"]) * t ** 0.9
     L = L_fade + (L_long - L_fade) * long_w
     # край лінії росту: короткі тонкі волоски, а не «стіна»
-    L = L * (0.30 + 0.70 * _ss(0.0, 9.0, el - hl) ** 0.8 * long_w + 0.70 * (1.0 - long_w))
+    edge = _ss(0.0, 8.0, el - hl)
+    L = L * (1.0 - 0.78 * front_w * (1.0 - edge))
     vol = (style["top_vol"] + (style["fringe_vol"] - style["top_vol"]) * fr) * long_w \
         * (1.0 - 0.5 * back)
     return dict(az=az, el=el, hl=hl, dens=dens, long_w=long_w, fringe=fr, L=L, vol=vol)
@@ -348,8 +349,9 @@ def build_hair(hd, quality=1.0, style=STYLE, seed=5):
     gL = GF["L"] * rng.uniform(0.86, 1.08, len(GP))
     gvol = np.minimum(GF["vol"] * rng.uniform(0.55, 1.35, len(GP)), 0.42 * gL) \
         + np.minimum(0.0035, 0.38 * gL) * (1.0 - GF["long_w"])
-    flick = rng.uniform(-0.002, 0.007, len(GP)) * GF["long_w"]
-    wave = rng.uniform(0.0, 0.0022, len(GP)) * GF["long_w"]
+    backw = _ss(95.0, 145.0, np.abs(GF["az"]))
+    flick = rng.uniform(-0.002, 0.007, len(GP)) * GF["long_w"] * (1.0 - 0.8 * backw)
+    wave = rng.uniform(0.0, 0.0022, len(GP)) * GF["long_w"] * (1.0 - 0.6 * backw)
     KG = 10
     G = _walk(hd, GP, GN, f0, gL, gvol, KG, rng, field=field, flick=flick, wave=wave,
               lift_pow=2.4 + 1.4 * GF["fringe"])
@@ -385,7 +387,7 @@ def build_hair(hd, quality=1.0, style=STYLE, seed=5):
     ratio = np.minimum(Lc / gL[gidx], 1.0)
     longm = Lc > 0.02
     clump = rng.uniform(0.55, 0.93, len(GP))[gidx] * rng.uniform(0.8, 1.0, n)
-    fly = rng.random(n) < 0.035
+    fly = rng.random(n) < 0.02
     clump = np.where(fly, clump * 0.25, clump) * (0.2 + 0.8 * _ss(0.012, 0.036, Lc))
     off0 = (R - RN * 0.0009) - G[gidx, 0]
 
@@ -398,7 +400,7 @@ def build_hair(hd, quality=1.0, style=STYLE, seed=5):
         taper = 1.0 - clump[m][:, None, None] * (s ** 0.75)
         P = P + off0[m][:, None, :] * taper
         scale = (Lc[m] / 0.06)[:, None, None]
-        amp = np.where(fly[m], 4.0, 1.0)[:, None, None]
+        amp = np.where(fly[m], 2.6, 1.0)[:, None, None]
         r1 = rng.normal(0.0, 1.0, (len(m), 1, 3))
         r2 = rng.normal(0.0, 1.0, (len(m), 1, 3))
         P = P + (r1 * 0.0007 * s + r2 * 0.0016 * s * s) * scale * amp
@@ -451,7 +453,7 @@ def build_brows(hd, quality=1.0, seed=9):
                          - 24.0 * v * _ss(0.08, 0.4, t) + rng.normal(0, 7.0, len(t)))
         d = np.stack([sgn * np.cos(phi), np.zeros(len(t)), np.sin(phi)], axis=1)
         d = _norm(d - N * np.einsum("ij,ij->i", d, N)[:, None])
-        L = (0.0068 + 0.0030 * np.sin(np.clip(t / 0.7, 0, 1) * math.pi)
+        L = (0.0052 + 0.0042 * np.sin(np.clip(t / 0.7, 0, 1) * math.pi) ** 0.7
              - 0.0022 * _ss(0.7, 1.0, t)) * rng.uniform(0.75, 1.1, len(t))
         vol = np.minimum(0.0011 * rng.uniform(0.6, 1.4, len(t)), 0.3 * L)
         out.append(_walk(hd, R, N, d, L, vol, 4, rng, lift_pow=1.8))
@@ -524,8 +526,8 @@ def build_lashes(hd, quality=1.0, seed=13):
         if len(up) < 12:
             print("groom: око закрите або не знайдено край повік — вії пропущено")
             continue
-        for margin, tr, cnt, Lmax, kind in ((up, (0.10, 0.98), int(120 * quality), 0.0092, 1),
-                                            (lo, (0.22, 0.96), int(60 * quality), 0.0048, -1)):
+        for margin, tr, cnt, Lmax, kind in ((up, (0.10, 0.98), int(130 * quality), 0.0082, 1),
+                                            (lo, (0.22, 0.96), int(60 * quality), 0.0042, -1)):
             m = len(margin)
             t = np.sort(rng.uniform(tr[0], tr[1], cnt))
             idx = t * (m - 1)
@@ -539,9 +541,9 @@ def build_lashes(hd, quality=1.0, seed=13):
             upv = np.array([0.0, 0.0, 1.0])
             lat = np.array([sgn, 0.0, 0.0])
             fan = (t - 0.42) * 1.15 + rng.normal(0, 0.08, cnt)
-            d0 = _norm(fwd[None, :] * 0.8 + upv[None, :] * (-0.12 * kind)
+            d0 = _norm(fwd[None, :] * 0.8 + upv[None, :] * (-0.30 * kind)
                        + lat[None, :] * fan[:, None] + rng.normal(0, 0.05, (cnt, 3)))
-            curl = (0.62 if kind > 0 else 0.22) * kind
+            curl = (0.42 if kind > 0 else 0.20) * kind
             K = 4
             s = np.linspace(0, 1, K + 1)[None, :, None]
             P = R[:, None, :] + L[:, None, None] * (d0[:, None, :] * s + upv[None, None, :] * curl * s * s)
@@ -562,12 +564,13 @@ def stubble_density(hd, P, N):
     # підборіддя та лінія щелепи густіші
     d = np.maximum(d, _ss(-0.080, -0.092, dz) * (ax < 0.03) * (yb < 0.0))
     # вуса
-    mu = (ax < 0.0275) * _ss(-0.0500, -0.0525, dz) * (dz > -0.0605) * (yb < -0.012)
-    d = np.maximum(d, mu * 0.95)
+    mu = (1.0 - _ss(0.017, 0.030, ax)) * _ss(-0.0500, -0.0530, dz) * (dz > -0.0605) * (yb < -0.012)
+    d = np.maximum(d, mu * 0.7)
     # шия: згасання
     d = d * (1.0 - _ss(-0.112, -0.142, dz)) * (0.55 + 0.45 * _ss(-0.3, 0.2, N[:, 2]))
-    # не за вухом і не на вусі
+    # не за вухом і не на вусі; на шиї — лише спереду, під щелепою
     d = d * (yb < 0.082) * (ax < 0.0745)
+    d = d * np.where(dz < -0.05, 1.0 - _ss(0.045, 0.068, yb), 1.0)
     # губи
     hh = np.where(dz > -0.0705, 0.0118, 0.0108)
     lips = (ax / 0.0305) ** 2 + ((dz + 0.0705) / hh) ** 2
@@ -601,7 +604,7 @@ def build_stubble(hd, quality=1.0, seed=17):
 # ---------------------------------------------------------------------------
 # Об'єкти Blender
 # ---------------------------------------------------------------------------
-def hair_material(name, melanin=0.91, redness=0.06, roughness=0.46, random_color=0.12):
+def hair_material(name, melanin=0.91, redness=0.06, roughness=0.5, random_color=0.12):
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     nt = m.node_tree
@@ -615,6 +618,7 @@ def hair_material(name, melanin=0.91, redness=0.06, roughness=0.46, random_color
     h.inputs["Roughness"].default_value = roughness
     h.inputs["Radial Roughness"].default_value = 0.6
     h.inputs["Coat"].default_value = 0.0
+    h.inputs["IOR"].default_value = 1.45
     h.inputs["Random Color"].default_value = random_color
     h.inputs["Random Roughness"].default_value = 0.15
     nt.links.new(h.outputs[0], out.inputs[0])
@@ -724,7 +728,8 @@ def add_groom(H, quality=1.0, style=None, seed=5, scalp_shade=True):
     # стрижене волосся має тупий зріз: кінчик майже тієї ж товщини
     hair = make_curves("Hero_Hair", hair_groups, [(r0, r1), (r0, r1)], hmat)
     brows = make_curves("Hero_Brows", [build_brows(hd, quality)], (40e-6, 12e-6), dmat)
-    lashes = make_curves("Hero_Lashes", [build_lashes(hd, quality)], (32e-6, 7e-6), dmat)
+    lmat = hair_material("HeroLash", melanin=0.97, redness=0.05, roughness=0.5, random_color=0.0)
+    lashes = make_curves("Hero_Lashes", [build_lashes(hd, quality)], (48e-6, 14e-6), lmat)
     stubble = make_curves("Hero_Stubble", [build_stubble(hd, quality)], (36e-6, 20e-6), dmat)
     res = dict(hair=hair, brows=brows, lashes=lashes, stubble=stubble)
     if scalp_shade:

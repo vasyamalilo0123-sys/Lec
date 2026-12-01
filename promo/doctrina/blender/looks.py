@@ -208,7 +208,7 @@ def skin_material(mask_dir=None):
     p.subsurface_method = "RANDOM_WALK_SKIN"
     p.inputs["Subsurface Weight"].default_value = 1.0
     p.inputs["Subsurface Radius"].default_value = (1.0, 0.36, 0.20)
-    p.inputs["Subsurface Scale"].default_value = 0.0055
+    p.inputs["Subsurface Scale"].default_value = 0.0035
     p.inputs["Subsurface Anisotropy"].default_value = 0.8
     p.inputs["IOR"].default_value = 1.4
     p.inputs["Specular IOR Level"].default_value = 0.45
@@ -250,7 +250,7 @@ def paint_eye_attributes(eyes, joints):
     return rad
 
 
-def eye_material(radius, iris=(0.085, 0.048, 0.022)):
+def eye_material(radius, iris=(0.045, 0.024, 0.012)):
     m, nt = _nt("Eye")
     out = _n(nt, "ShaderNodeOutputMaterial")
     p = _n(nt, "ShaderNodeBsdfPrincipled")
@@ -273,7 +273,7 @@ def eye_material(radius, iris=(0.085, 0.048, 0.022)):
     cr.elements[0].position = 0.0
     cr.elements[0].color = (0.0, 0.0, 0.0, 1)
     e = cr.elements.new(0.19); e.color = (0.0, 0.0, 0.0, 1)
-    e = cr.elements.new(0.215); e.color = (iris[0] * 1.6, iris[1] * 1.5, iris[2] * 1.3, 1)
+    e = cr.elements.new(0.215); e.color = (iris[0] * 1.9, iris[1] * 1.7, iris[2] * 1.4, 1)
     e = cr.elements.new(0.40); e.color = (iris[0], iris[1], iris[2], 1)
     e = cr.elements.new(0.45); e.color = (0.02, 0.015, 0.01, 1)
     cr.elements[-1].position = 0.48

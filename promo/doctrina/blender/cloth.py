@@ -14,7 +14,7 @@ from mathutils.bvhtree import BVHTree
 
 import looks, wardrobe
 
-VERSION = "c8"
+VERSION = "c12"
 CACHE_DIR = "/home/user/Lec/promo/doctrina/cache"
 
 DESK_TOP_Z = 0.74
@@ -25,17 +25,19 @@ TOP = dict(
     collar_drop=-0.008,       # горловина вище суглоба шиї на стільки (ззаду)
     collar_tilt=28.0,        # нахил площини горловини: спереду нижче
     cuff_back=0.012,         # край манжети відносно зап'ястка (до ліктя)
-    off_torso=0.026, off_sleeve=0.019, off_cuff=0.0065, off_hem=0.024, off_collar=0.0065,
+    off_torso=0.024, off_sleeve=0.017, off_cuff=0.008, off_hem=0.024, off_collar=0.0065,
     band_cuff=0.050, band_hem=0.055, band_collar=0.020,
-    pin_cuff=1.0, pin_hem=0.0, pin_collar=1.0,
-    elastic=0.10,            # резинка низу: вільна, але стягнута
-    grow=-0.09,              # запас тканини: довжини спокою на 9 % більші
-    mass=0.32, tension=28.0, compression=28.0, shear=16.0, bending=1.6,
+    pin_cuff=1.0, pin_hem=0.5, pin_collar=1.0,   # низ тримається лише на крижах
+    elastic=0.04,            # резинка низу: вільна, трохи стягнута
+    grow=-0.06,              # запас тканини: довжини спокою на 6 % більші
+    free_front_z=1.03,       # перед нижче цієї висоти не стикається з тілом (складка в паху)
+    armpit_r=0.055,          # зона пахви без зіткнень (там тіло перетинає саме себе)
+    mass=0.32, tension=28.0, compression=28.0, shear=16.0, bending=3.0,
     thickness=0.0034, distance=0.0045,
     color=(0.36, 0.345, 0.32),
 )
 BOTTOM = dict(
-    waist_z=0.995, ankle_z=0.108,
+    waist_z=1.01, ankle_z=0.108,
     off_leg=0.016, off_waist=0.0075, off_ankle=0.024,
     band_waist=0.035, pin_waist=1.0, elastic=0.0,
     grow=-0.05,
@@ -195,7 +197,7 @@ def _geodesic(n, adj, sources):
     return dist
 
 
-def _shape_pattern(ob, classes, region_off, grow_mask=None):
+def _shape_pattern(ob, classes, region_off, grow_mask=None, coll_mask=None):
     """Розсунути викрійку від тіла, позначити резинки й групи для тканини.
 
     classes: список dict(name, pick(co)->bool для крайових вершин, band, off, pin,
@@ -250,7 +252,8 @@ def _shape_pattern(ob, classes, region_off, grow_mask=None):
         for i in range(n):
             f = _smoothstep(c["band"], c["band"] + 0.045, d[i])
             off[i] = c["off"] * (1 - f) + off[i] * f
-            pw = c["pin"] * (1.0 - _smoothstep(c["band"] * 0.55, c["band"], d[i]))
+            pv = c["pin"](co[i]) if callable(c["pin"]) else c["pin"]
+            pw = pv * (1.0 - _smoothstep(c["band"] * 0.55, c["band"], d[i]))
             pin[i] = max(pin[i], pw)
             rb = 1.0 - _smoothstep(c["band"] - 0.007, c["band"] + 0.009, d[i])
             band[i] = max(band[i], 1.0 - _smoothstep(c["band"] * 0.7, c["band"] + 0.02, d[i]))
@@ -302,6 +305,12 @@ def _shape_pattern(ob, classes, region_off, grow_mask=None):
         if grow_mask is not None:
             g *= grow_mask(co[i], dom[i])
         vg_grow.add([i], max(0.0, g), "REPLACE")
+    # вершини цієї групи НЕ стикаються з колайдерами (так влаштований Blender)
+    vg_coll = ob.vertex_groups.new(name="_nocoll")
+    if coll_mask is not None:
+        for i in range(n):
+            if coll_mask(co[i], dom[i]) < 0.5:
+                vg_coll.add([i], 1.0, "REPLACE")
     a1 = me.attributes.new("rib", "FLOAT", "POINT")
     a2 = me.attributes.new("ribvec", "FLOAT_VECTOR", "POINT")
     for i in range(n):
@@ -338,6 +347,7 @@ def _add_cloth(ob, rig, P, quality, coll_quality, self_collision=True):
     cs.collision_quality = coll_quality
     cs.friction = 12.0
     cs.use_self_collision = self_collision
+    cs.vertex_group_object_collisions = "_nocoll"
     cs.self_distance_min = 0.003
     cs.self_friction = 8.0
     return c
@@ -426,7 +436,10 @@ def _pattern_top(H, P, levels):
     cp = Vector((neck.x, neck.y, neck.z + P["collar_drop"]))
     classes = [
         dict(name="hem", pick=lambda co, g: abs(co.z - P["hem_z"]) < 0.004,
-             band=P["band_hem"], off=P["off_hem"], pin=P["pin_hem"],
+             band=P["band_hem"], off=P["off_hem"],
+             # шкіра стегон при сіданні йде в складку — кріпимо низ лише до крижів
+             pin=lambda co: P["pin_hem"] * _smoothstep(0.0, 0.06, co.y)
+             * (1.0 - _smoothstep(0.05, 0.11, abs(co.x))),
              rib_axis=((0, 0, P["hem_z"]), (0, 0, 1)), ribs_per_m=230),
         dict(name="collar", pick=lambda co, g: abs((co - cp).dot(cn)) < 0.006 and co.z > neck.z - 0.09,
              band=P["band_collar"], off=P["off_collar"], pin=P["pin_collar"],
@@ -439,7 +452,30 @@ def _pattern_top(H, P, levels):
             pick=(lambda co, g, p0=p0, d=d: abs((co - p0).dot(d)) < 0.005 and (co - p0).length < 0.08),
             band=P["band_cuff"], off=P["off_cuff"], pin=P["pin_cuff"],
             rib_axis=(p0, d), ribs_per_m=250))
-    _shape_pattern(ob, classes, region_off)
+    pits = []
+    for side in ("l", "r"):
+        sh = J[side + "-shoulder"]
+        pits.append(Vector((sh.x * 0.9, sh.y + 0.005, sh.z - 0.08)))
+
+    def coll_mask(co, g):
+        for a in pits:
+            if (co - a).length < P["armpit_r"]:
+                return 0.0
+        if g.startswith(("upperarm", "lowerarm", "shoulder", "clavicle")):
+            return 1.0
+        return 0.0 if (co.z < P["free_front_z"] and co.y < -0.02) else 1.0
+
+    _shape_pattern(ob, classes, region_off, coll_mask=coll_mask)
+    # згладжування результату: плечі сильніше (шкіра там деформується грудкувато)
+    sm = ob.data.attributes.new("sm", "FLOAT", "POINT")
+    rb = ob.data.attributes["rib"].data
+    for v in ob.data.vertices:
+        w = 0.34
+        for side in ("l", "r"):
+            sh = J[side + "-shoulder"]
+            dd = (v.co - Vector((sh.x, sh.y, sh.z + 0.01))).length
+            w = max(w, 1.0 - 0.66 * _smoothstep(0.07, 0.16, dd))
+        sm.data[v.index].value = w * (1.0 - rb[v.index].value)
     _edge_stats(ob)
     return ob
 
@@ -486,6 +522,9 @@ def _pattern_bottom(H, P, levels):
     # на штанах рибани немає
     for d in ob.data.attributes["rib"].data:
         d.value = 0.0
+    sm = ob.data.attributes.new("sm", "FLOAT", "POINT")
+    for d in sm.data:
+        d.value = 0.34
     return ob
 
 
@@ -510,8 +549,22 @@ def _simulate(H, sims, sim=SIM, use_desk=True, use_seat=True, log=True):
 
     saved = [(m, m.show_viewport) for m in body.modifiers]
     for m in body.modifiers:
-        if m.type in ("SUBSURF", "PARTICLE_SYSTEM", "MASK"):
+        if m.type != "ARMATURE":
             m.show_viewport = False
+    # наскільки живіт у кінцевій позі виступає до краю стола
+    bpy.context.view_layer.update()
+    dg0 = bpy.context.evaluated_depsgraph_get()
+    ev0 = body.evaluated_get(dg0)
+    m0 = ev0.to_mesh()
+    dom0 = wardrobe.dominant(body)
+    belly_y = -9.0
+    mw = body.matrix_world
+    for i, v in enumerate(m0.vertices):
+        if i < len(dom0) and dom0[i].startswith(("spine", "pelvis", "root", "breast")):
+            p = mw @ v.co
+            if DESK_TOP_Z - 0.10 < p.z < DESK_TOP_Z + 0.03 and abs(p.x) < 0.22:
+                belly_y = max(belly_y, p.y)
+    ev0.to_mesh_clear()
     col = body.modifiers.new("Collision", "COLLISION")
     body.collision.thickness_outer = 0.0025
     body.collision.thickness_inner = 0.02
@@ -521,9 +574,15 @@ def _simulate(H, sims, sim=SIM, use_desk=True, use_seat=True, log=True):
     desk = seat = None
     drop = 0.55
     if use_desk:
-        # стільниця трохи нижча за справжню: рукав «лягає» на стіл, а не зависає
-        desk = _box("Sim_Desk", (0, 0, DESK_TOP_Z - 0.008 - 0.02), (1.5, 0.7, 0.04))
-        helpers.append(desk)
+        # стільниця трохи нижча за справжню: рукав «лягає» на стіл, а не зависає.
+        # Перед животом край колайдера відсунуто, щоб не затискати тканину.
+        y0 = max(-0.35, min(-0.15, belly_y + 0.045))
+        zc = DESK_TOP_Z - 0.008 - 0.02
+        hw = 0.25
+        helpers.append(_box("Sim_DeskC", (0, (y0 + 0.35) / 2, zc), (2 * hw, 0.35 - y0, 0.04)))
+        for sx in (-1, 1):
+            helpers.append(_box("Sim_DeskS", (sx * (hw + 0.75) / 2, 0, zc), (0.75 - hw, 0.7, 0.04)))
+        print("cloth: belly front y=%.3f, desk collider edge y=%.3f" % (belly_y, y0))
     if use_seat:
         seat = _box("Sim_Seat", (0, -0.55, SEAT_Z - 0.004 - 0.02), (0.50, 0.50, 0.04))
         helpers.append(seat)
@@ -586,11 +645,13 @@ def _dump(ob, co):
     me.attributes["rib"].data.foreach_get("value", rib)
     rv = np.empty(len(me.vertices) * 3, dtype=np.float32)
     me.attributes["ribvec"].data.foreach_get("vector", rv)
+    smw = np.empty(len(me.vertices), dtype=np.float32)
+    me.attributes["sm"].data.foreach_get("value", smw)
     return dict(co=co.astype(np.float32), loop_verts=lv, loop_total=lt,
-                uv=uv.reshape(-1, 2), rib=rib, ribvec=rv.reshape(-1, 3))
+                uv=uv.reshape(-1, 2), rib=rib, ribvec=rv.reshape(-1, 3), sm=smw)
 
 
-def _mesh_from(name, d):
+def _mesh_from(name, d, smooth_iters=6):
     me = bpy.data.meshes.new(name)
     nv, nl, nf = len(d["co"]), len(d["loop_verts"]), len(d["loop_total"])
     me.vertices.add(nv)
@@ -610,6 +671,19 @@ def _mesh_from(name, d):
     a2.data.foreach_set("vector", np.asarray(d["ribvec"], dtype=np.float32).ravel())
     me.polygons.foreach_set("use_smooth", [True] * nf)
     me.update()
+    if "sm" in d and smooth_iters > 0:
+        smw = np.asarray(d["sm"])
+        bm = bmesh.new()
+        bm.from_mesh(me)
+        bm.verts.ensure_lookup_table()
+        for k in range(smooth_iters):
+            vs = [v for v in bm.verts if smw[v.index] * smooth_iters > k and not v.is_boundary]
+            if vs:
+                bmesh.ops.smooth_vert(bm, verts=vs, factor=0.5, use_axis_x=True,
+                                      use_axis_y=True, use_axis_z=True)
+        bm.to_mesh(me)
+        bm.free()
+        me.update()
     return me
 
 
@@ -802,7 +876,7 @@ def covered_set(H, Pt=TOP, Pb=BOTTOM):
             side = g[-1]
             if side in cuffs:
                 p0, d = cuffs[side]
-                if (co - p0).dot(d) < -0.035:
+                if (co - p0).dot(d) < -0.004:
                     out.add(v.index)
             else:
                 out.add(v.index)

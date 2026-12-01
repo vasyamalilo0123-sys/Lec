@@ -229,3 +229,19 @@ def solve_arm(rig, side, wrist_matrix_arm, pole_world, twist_share=0.65):
         pw.matrix = Mw
         bpy.context.view_layer.update()
     return E
+
+
+def aim_axis(rig, bone, rest_axis, direction):
+    """Повернути кістку так, щоб вісь rest_axis (простір арматури в позі спокою)
+    дивилася вздовж direction (простір арматури, поточна поза)."""
+    pb = rig.pose.bones[bone]
+    pb.rotation_mode = "QUATERNION"
+    pb.rotation_quaternion = (1, 0, 0, 0)
+    bpy.context.view_layer.update()
+    M0 = pb.matrix.copy()
+    f0 = (M0.to_3x3() @ (pb.bone.matrix_local.to_3x3().inverted() @ Vector(rest_axis))).normalized()
+    q = f0.rotation_difference(Vector(direction).normalized())
+    M = (q.to_matrix() @ M0.to_3x3()).to_4x4()
+    M.translation = M0.translation
+    pb.matrix = M
+    bpy.context.view_layer.update()
