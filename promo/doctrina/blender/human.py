@@ -53,12 +53,45 @@ def apply_target(verts, rel, w):
                         v[2] + w * float(p[3]))
 
 
-DEFAULT_TARGETS = [
+BODY_TARGETS = [
     ("macrodetails/caucasian-male-young", 1.0),
-    ("macrodetails/universal-male-young-averagemuscle-averageweight", 0.72),
-    ("macrodetails/universal-male-young-averagemuscle-minweight", 0.18),
-    ("macrodetails/universal-male-young-maxmuscle-averageweight", 0.10),
+    ("macrodetails/universal-male-young-averagemuscle-averageweight", 0.74),
+    ("macrodetails/universal-male-young-averagemuscle-minweight", 0.20),
+    ("macrodetails/universal-male-young-maxmuscle-averageweight", 0.06),
+    ("torso/torso-vshape-incr", 0.20),
+    ("torso/measure-shoulder-dist-incr", 0.15),
 ]
+
+# риси обличчя: молодше й тонше — овал, вилиці, акуратний ніс, більші очі
+FACE_TARGETS = [
+    ("head/head-age-decr", 0.22),
+    ("head/head-oval", 0.25),
+    ("head/head-fat-decr", 0.22),
+    ("chin/chin-bones-incr", 0.18),
+    ("chin/chin-prominent-incr", 0.15),
+    ("cheek/l-cheek-bones-incr", 0.30), ("cheek/r-cheek-bones-incr", 0.30),
+    ("cheek/l-cheek-volume-decr", 0.22), ("cheek/r-cheek-volume-decr", 0.22),
+    ("nose/nose-scale-horiz-decr", 0.25),
+    ("nose/nose-volume-decr", 0.20),
+    ("nose/nose-point-up", 0.10),
+    ("eyebrows/eyebrows-trans-down", 0.20),
+    ("eyes/l-eye-scale-incr", 0.20), ("eyes/r-eye-scale-incr", 0.20),
+    ("eyes/l-eye-height1-incr", 0.35), ("eyes/r-eye-height1-incr", 0.35),
+    ("eyes/l-eye-height2-incr", 0.45), ("eyes/r-eye-height2-incr", 0.45),
+    ("eyes/l-eye-height3-incr", 0.35), ("eyes/r-eye-height3-incr", 0.35),
+    ("mouth/mouth-lowerlip-volume-incr", 0.25),
+    ("mouth/mouth-upperlip-volume-incr", 0.15),
+    ("neck/neck-scale-horiz-decr", 0.20),
+]
+
+# вираз: погляд униз (повіки трохи опущені), ледь помітна усмішка
+EXPRESSION_TARGETS = [
+    ("expression/units/caucasian/eye-left-closure", 0.10),
+    ("expression/units/caucasian/eye-right-closure", 0.10),
+    ("expression/units/caucasian/mouth-corner-puller", 0.12),
+]
+
+DEFAULT_TARGETS = BODY_TARGETS + FACE_TARGETS + EXPRESSION_TARGETS
 
 
 def build_human(name="Hero", targets=None, subsurf=2):

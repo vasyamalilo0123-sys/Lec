@@ -21,7 +21,7 @@ POSE = dict(
 )
 
 
-def build(pose=None, phone_obj=None, subsurf=2, hair=True, quality=1.0):
+def build(pose=None, phone_obj=None, subsurf=2, hair=True, quality=1.0, garments=True):
     P = dict(POSE)
     P.update(pose or {})
     h = human.build_human(subsurf=subsurf)
@@ -29,8 +29,7 @@ def build(pose=None, phone_obj=None, subsurf=2, hair=True, quality=1.0):
 
     # --- матеріали тіла ------------------------------------------------------
     looks.paint_body_attributes(body, J)
-    nail = os.path.join(human.DATA, "textures", "mpfb_fingernails.jpg")
-    body.data.materials.append(looks.skin_material(nail if os.path.exists(nail) else None))
+    body.data.materials.append(looks.skin_material(os.path.join(human.DATA, "textures")))
     rad = looks.paint_eye_attributes(eyes, J)
     eyes.data.materials.append(looks.eye_material(rad))
     hair_mat = looks.hair_material()
@@ -50,18 +49,21 @@ def build(pose=None, phone_obj=None, subsurf=2, hair=True, quality=1.0):
             top.add(v.index)
         if z < 0.99 and g.startswith(("upperleg", "lowerleg", "pelvis", "root", "spine05", "spine04")):
             bottom.add(v.index)
-    sweat = looks.fabric_material("Sweatshirt", (0.36, 0.345, 0.32), heather=0.22,
-                                  scale=1100.0, sheen=0.6, bump=0.3, wrinkle=0.55)
-    denim = looks.fabric_material("Trousers", (0.035, 0.04, 0.05), heather=0.3,
-                                  scale=1400.0, sheen=0.2, bump=0.4, wrinkle=0.4)
-    g_top = wardrobe.make_garment(body, rig, "Hero_Sweatshirt", top, offset=0.009,
-                                  smooth=5, thickness=0.0035, material=sweat)
-    g_bot = wardrobe.make_garment(body, rig, "Hero_Trousers", bottom - top, offset=0.006,
-                                  smooth=3, thickness=0.002, material=denim)
-    wardrobe.hide_under(body, top | bottom, rings=2)
+    g_top = g_bot = None
+    if garments:
+        sweat = looks.fabric_material("Sweatshirt", (0.36, 0.345, 0.32), heather=0.22,
+                                      scale=1100.0, sheen=0.6, bump=0.3, wrinkle=0.55)
+        denim = looks.fabric_material("Trousers", (0.035, 0.04, 0.05), heather=0.3,
+                                      scale=1400.0, sheen=0.2, bump=0.4, wrinkle=0.4)
+        g_top = wardrobe.make_garment(body, rig, "Hero_Sweatshirt", top, offset=0.009,
+                                      smooth=5, thickness=0.0035, material=sweat)
+        g_bot = wardrobe.make_garment(body, rig, "Hero_Trousers", bottom - top, offset=0.006,
+                                      smooth=3, thickness=0.002, material=denim)
+        wardrobe.hide_under(body, top | bottom, rings=2)
 
     # --- волосся ------------------------------------------------------------
     wardrobe.scalp_groups(body, J)
+    looks.paint_scalp_attribute(body)
     if hair:
         wardrobe.add_hair(body, 1, count=int(16000 * quality))
         wardrobe.add_brows(body, 1)
@@ -137,8 +139,15 @@ def build(pose=None, phone_obj=None, subsurf=2, hair=True, quality=1.0):
     rt.curl_fingers(rig, "L", {2: (8, 14, 8, 5), 3: (12, 18, 10, 0),
                                4: (16, 22, 12, -3), 5: (20, 24, 12, -8)})
 
+    # погляд — на екран телефона
+    Cl = rig.matrix_world.inverted() @ C
+    for en in ("eye.L", "eye.R"):
+        if en in rig.pose.bones:
+            bpy.context.view_layer.update()
+            rt._aim(rig, en, Cl - rig.pose.bones[en].head)
+
     rt.parent_to_bone_keep(phone_obj, rig, "wrist.R", M_rest)
     bpy.context.view_layer.update()
-    return dict(h, top=g_top, trousers=g_bot, phone=phone_obj, phone_world=Mp,
+    return dict(h, top=g_top, trousers=g_bot, top_set=top, bottom_set=bottom - top, phone=phone_obj, phone_world=Mp,
                 eye_world=eye_w, thumb=thumb,
                 phone_rest=M_rest, pose=P)
