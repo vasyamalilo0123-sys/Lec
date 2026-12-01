@@ -1,0 +1,456 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<title>Doctrina — екрани</title>
+<meta name="viewport" content="width=390, initial-scale=1">
+<style>
+@font-face{font-family:"Fixel Display";font-weight:300;src:url("../../../kit/fonts/FixelDisplay-Light.ttf")}
+@font-face{font-family:"Fixel Display";font-weight:400;src:url("../../../kit/fonts/FixelDisplay-Regular.ttf")}
+@font-face{font-family:"Fixel Display";font-weight:500;src:url("../../../kit/fonts/FixelDisplay-Medium.ttf")}
+@font-face{font-family:"Fixel Display";font-weight:600;src:url("../../../kit/fonts/FixelDisplay-SemiBold.ttf")}
+@font-face{font-family:"Fixel Display";font-weight:700;src:url("../../../kit/fonts/FixelDisplay-Bold.ttf")}
+@font-face{font-family:"Fixel Text";font-weight:400;src:url("../../../kit/fonts/FixelText-Regular.ttf")}
+@font-face{font-family:"Fixel Text";font-weight:500;src:url("../../../kit/fonts/FixelText-Medium.ttf")}
+@font-face{font-family:"Fixel Text";font-weight:600;src:url("../../../kit/fonts/FixelText-SemiBold.ttf")}
+@font-face{font-family:"Fixel Text";font-weight:700;src:url("../../../kit/fonts/FixelText-Bold.ttf")}
+
+:root{
+  --bg:#0B0E14; --s1:#141925; --s2:#1B2130; --s3:#252C3D;
+  --tx:#F2F4F8; --tx2:#8A93A6; --tx3:#5B6477;
+  --amber:#FFB547; --amber-ink:#1A1204;
+  --ok:#3DDC97; --bad:#FF5D5D;
+  --line:rgba(255,255,255,.08);
+  /* керовані змінні анімації (0..1) */
+  --sel:0;   /* варіант A натиснуто */
+  --rev:0;   /* відповідь перевірено: зелений + пояснення */
+  --scroll:0px; /* на скільки зсунути вміст питання вгору у стані rev=1 (рахує JS) */
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:390px;height:844px;background:var(--bg);overflow:hidden}
+body{font-family:"Fixel Text",sans-serif;color:var(--tx);-webkit-font-smoothing:antialiased;
+  font-feature-settings:"tnum" 1,"lnum" 1}
+.d{font-family:"Fixel Display",sans-serif}
+.screen{position:absolute;inset:0;width:390px;height:844px;background:var(--bg);display:none;overflow:hidden}
+body[data-screen="splash"] #splash,
+body[data-screen="home"] #home,
+body[data-screen="question"] #question,
+body[data-screen="result"] #result,
+body[data-screen="streak"] #streak{display:block}
+
+/* ── статус-бар ── */
+.status{position:absolute;left:0;top:0;width:390px;height:54px;z-index:30;pointer-events:none}
+.status .time{position:absolute;left:34px;top:19px;font:600 17px/20px "Fixel Display";letter-spacing:-.01em}
+.status svg{position:absolute;right:28px;top:21px}
+.homebar{position:absolute;left:128px;bottom:8px;width:134px;height:5px;border-radius:3px;background:rgba(242,244,248,.9);z-index:40}
+
+/* ── спільне ── */
+.btn{height:58px;border-radius:19px;background:var(--amber);color:var(--amber-ink);
+  font:700 18px/58px "Fixel Display";text-align:center;letter-spacing:-.005em}
+.iconbtn{width:44px;height:44px;border-radius:15px;background:var(--s1);border:1px solid var(--line);
+  display:flex;align-items:center;justify-content:center}
+.tag{display:inline-block;font:700 12px/22px "Fixel Display";letter-spacing:.09em;color:var(--amber);
+  border:1px solid rgba(255,181,71,.38);border-radius:8px;padding:0 9px}
+.ring .trk{stroke:var(--s3)}
+.ring .val{stroke:var(--amber);stroke-linecap:round;
+  stroke-dasharray:var(--c);stroke-dashoffset:calc(var(--c) * (1 - var(--p)))}
+
+/* ── 01 splash ── */
+#splash .lock{position:absolute;left:0;top:318px;width:390px;text-align:center}
+#splash .mark{width:124px;height:124px}
+#splash .word{margin-top:26px;font:600 46px/50px "Fixel Display";letter-spacing:-.035em}
+#splash .sub{position:absolute;left:0;bottom:64px;width:390px;text-align:center;
+  font:500 15px/20px "Fixel Text";color:var(--tx3);letter-spacing:.02em}
+
+/* ── 02 home ── */
+#home .hdr{position:absolute;left:22px;right:22px;top:62px;height:62px}
+#home .hello{font:500 16px/20px "Fixel Text";color:var(--tx2)}
+#home .name{font:600 34px/40px "Fixel Display";letter-spacing:-.03em;margin-top:1px}
+.streakpill{position:absolute;right:0;top:9px;height:44px;border-radius:22px;background:var(--s1);
+  border:1px solid var(--line);padding:0 16px 0 12px;display:flex;align-items:center;gap:7px;
+  font:700 17px/44px "Fixel Display"}
+.streakpill small{font:500 15px/44px "Fixel Text";color:var(--tx2)}
+
+#home .exam{position:absolute;left:16px;right:16px;top:136px;height:262px;border-radius:28px;
+  background:var(--s1);border:1px solid var(--line);padding:22px}
+#home .exam .lbl{margin-top:14px;font:500 15px/20px "Fixel Text";color:var(--tx2)}
+#home .exam .days{font:600 50px/54px "Fixel Display";letter-spacing:-.04em;margin-top:2px}
+#home .exam .days span{font:500 22px/54px "Fixel Display";letter-spacing:-.01em;color:var(--tx2);margin-left:6px}
+#home .exam .ring{position:absolute;right:20px;top:20px;width:124px;height:124px}
+#home .exam .ringtx{position:absolute;right:20px;top:20px;width:124px;height:124px;text-align:center}
+#home .exam .ringtx b{display:block;margin-top:36px;font:600 32px/34px "Fixel Display";letter-spacing:-.03em}
+#home .exam .ringtx i{display:block;font:500 12px/16px "Fixel Text";font-style:normal;color:var(--tx2);margin-top:2px}
+#home .exam .cont{position:absolute;left:22px;right:22px;bottom:20px}
+#home .exam .cont p{font:500 14px/18px "Fixel Text";color:var(--tx2);margin-bottom:12px}
+#home .exam .cont p b{color:var(--tx);font-weight:600}
+
+#home .sec{position:absolute;left:22px;right:22px;top:416px;height:24px;font:600 20px/24px "Fixel Display";letter-spacing:-.02em}
+#home .sec span{position:absolute;right:0;font:600 15px/24px "Fixel Text";color:var(--amber)}
+#home .list{position:absolute;left:16px;right:16px;top:450px}
+.row{position:relative;height:66px;border-radius:20px;background:var(--s1);border:1px solid var(--line);margin-bottom:7px}
+.row .mini{position:absolute;left:14px;top:12px;width:42px;height:42px}
+.row .pc{position:absolute;left:14px;top:12px;width:42px;height:42px;text-align:center;font:700 13px/42px "Fixel Display"}
+.row .t{position:absolute;left:70px;top:12px;font:600 17px/22px "Fixel Display";letter-spacing:-.01em}
+.row .m{position:absolute;left:70px;top:35px;font:500 13.5px/18px "Fixel Text";color:var(--tx2)}
+.row .chev{position:absolute;right:16px;top:23px}
+
+.nav{position:absolute;left:0;right:0;bottom:0;height:88px;background:#0E121A;border-top:1px solid var(--line);
+  display:flex;padding:10px 14px 0}
+.nav div{flex:1;text-align:center;font:600 11.5px/14px "Fixel Text";color:var(--tx3)}
+.nav div svg{display:block;margin:0 auto 5px}
+.nav div.on{color:var(--amber)}
+
+/* ── 03–05 question ── */
+#question .top{position:absolute;left:16px;right:16px;top:58px;height:44px;z-index:20}
+#question .top .ttl{position:absolute;left:54px;right:96px;top:0;text-align:center;font:600 15.5px/44px "Fixel Text";color:var(--tx2)}
+#question .timer{position:absolute;right:0;top:0;height:44px;border-radius:15px;background:var(--s1);
+  border:1px solid var(--line);padding:0 13px 0 11px;display:flex;align-items:center;gap:7px;
+  font:600 16px/44px "Fixel Display"}
+#question .prog{position:absolute;left:22px;right:22px;top:118px;height:40px;z-index:20}
+#question .prog .n{font:600 15px/20px "Fixel Display";letter-spacing:-.005em}
+#question .prog .n span{color:var(--tx2);font-weight:500}
+#question .prog .n em{position:absolute;right:0;top:0;font-style:normal;color:var(--tx2);font:500 14px/20px "Fixel Text"}
+#question .segs{position:absolute;left:0;right:0;top:30px;height:5px;display:flex;gap:3px}
+#question .segs i{flex:1;border-radius:3px;background:var(--s3)}
+#question .segs i.done{background:var(--amber)}
+#question .segs i.cur{background:color-mix(in srgb,var(--ok) calc(var(--rev)*100%),var(--tx))}
+/* шапка непрозора, щоб вміст ховався під нею під час зсуву */
+#question .cap{position:absolute;left:0;top:0;width:390px;height:168px;background:var(--bg);z-index:10}
+#question .cap::after{content:"";position:absolute;left:0;right:0;bottom:-18px;height:18px;
+  background:linear-gradient(var(--bg),rgba(11,14,20,0))}
+#question .body{position:absolute;left:0;top:176px;width:390px;transform:translateY(calc(var(--scroll) * var(--rev) * -1))}
+#question .stem{margin:0 22px;font:500 19px/27px "Fixel Text";color:#C9CFDB}
+#question .ask{margin:14px 22px 0;font:600 23px/29px "Fixel Display";letter-spacing:-.02em}
+#question .opts{margin:22px 16px 0}
+.opt{position:relative;min-height:62px;border-radius:19px;background:var(--s1);border:1.5px solid var(--line);
+  margin-bottom:9px;padding:15px 46px 15px 62px;font:500 17px/22px "Fixel Text";display:flex;align-items:center}
+.opt .l{position:absolute;left:14px;top:50%;margin-top:-18px;width:36px;height:36px;border-radius:12px;
+  background:var(--s3);text-align:center;font:700 16px/36px "Fixel Display";color:var(--tx)}
+.opt .ck{position:absolute;right:16px;top:50%;margin-top:-13px;width:26px;height:26px;opacity:var(--rev);
+  transform:scale(calc(.6 + .4*var(--rev)))}
+.opt:not(.a){opacity:calc(1 - .58*var(--rev))}
+.opt.a{
+  --mix1:color-mix(in srgb,var(--amber) calc(var(--sel)*100%),rgba(255,255,255,.08));
+  border-color:color-mix(in srgb,var(--ok) calc(var(--rev)*100%),var(--mix1));
+  background:color-mix(in srgb,
+     color-mix(in srgb,rgba(61,220,151,.13) calc(var(--rev)*100%),rgba(255,181,71,.10)) calc(var(--sel)*100%),
+     var(--s1));
+  color:var(--tx);font-weight:calc(500 + 100*var(--sel));
+}
+.opt.a .l{
+  background:color-mix(in srgb,color-mix(in srgb,var(--ok) calc(var(--rev)*100%),var(--amber)) calc(var(--sel)*100%),var(--s3));
+  color:color-mix(in srgb,#0B0E14 calc(var(--sel)*100%),var(--tx));
+}
+/* шторка пояснення */
+#question .sheet{position:absolute;left:0;right:0;bottom:0;z-index:25;background:#111A1B;
+  border-top:1px solid rgba(61,220,151,.30);border-radius:28px 28px 0 0;padding:18px 20px 30px;
+  transform:translateY(calc((1 - var(--rev)) * 100%))}
+#question .sheet h3{font:700 21px/26px "Fixel Display";letter-spacing:-.015em;color:var(--ok);display:flex;align-items:center;gap:9px}
+#question .sheet p{margin-top:8px;font:500 15px/21px "Fixel Text";color:#D9DEE7}
+#question .sheet p b{color:var(--tx);font-weight:700}
+#question .sheet .src{margin-top:8px;font:500 12.5px/17px "Fixel Text";color:var(--tx2);white-space:nowrap}
+#question .sheet .btn{margin-top:14px;height:56px;line-height:56px;background:var(--ok);color:#04150D}
+
+/* ── 06 result ── */
+#result .top{position:absolute;left:16px;right:16px;top:58px;height:44px}
+#result .top .ttl{position:absolute;left:54px;right:54px;top:0;text-align:center;font:600 15.5px/44px "Fixel Text";color:var(--tx2)}
+#result .ring{position:absolute;left:73px;top:134px;width:244px;height:244px}
+#result .ringtx{position:absolute;left:73px;top:134px;width:244px;height:244px;text-align:center}
+#result .ringtx b{display:block;margin-top:68px;font:600 82px/84px "Fixel Display";letter-spacing:-.05em}
+#result .ringtx b sup{font:600 36px/40px "Fixel Display";letter-spacing:0;vertical-align:top;position:relative;top:10px;margin-left:2px;color:var(--amber)}
+#result .ringtx i{display:block;font:600 19px/24px "Fixel Display";font-style:normal;color:var(--tx2);margin-top:2px}
+#result .ringtx i u{text-decoration:none;color:var(--tx)}
+#result h2{position:absolute;left:0;width:390px;top:402px;text-align:center;font:600 27px/32px "Fixel Display";letter-spacing:-.025em}
+#result .cards{position:absolute;left:16px;right:16px;top:458px}
+#result .card{position:relative;border-radius:22px;background:var(--s1);border:1px solid var(--line);padding:16px 18px;margin-bottom:10px}
+#result .card.st{height:76px}
+#result .card.st .fl{position:absolute;left:16px;top:16px;width:44px;height:44px;border-radius:15px;background:rgba(255,181,71,.13);
+  display:flex;align-items:center;justify-content:center}
+#result .card.st .t{position:absolute;left:74px;top:15px;font:600 19px/24px "Fixel Display";letter-spacing:-.01em}
+#result .card.st .m{position:absolute;left:74px;top:41px;font:500 14px/18px "Fixel Text";color:var(--tx2)}
+#result .card.st .big{position:absolute;right:18px;top:16px;font:600 30px/44px "Fixel Display";letter-spacing:-.03em;color:var(--amber)}
+#result .card.st .big small{font:500 15px/44px "Fixel Text";color:var(--tx2);letter-spacing:0;margin-left:4px}
+#result .card.rd{height:104px}
+#result .card.rd .t{font:500 14.5px/18px "Fixel Text";color:var(--tx2)}
+#result .card.rd .v{margin-top:5px;font:600 25px/30px "Fixel Display";letter-spacing:-.025em}
+#result .card.rd .v s{text-decoration:none;color:var(--tx2);font-weight:500}
+#result .card.rd .v svg{margin:0 7px;position:relative;top:1px}
+#result .card.rd .v em{font-style:normal;color:var(--ok)}
+#result .card.rd .bar{position:absolute;left:18px;right:18px;bottom:17px;height:7px;border-radius:4px;background:var(--s3)}
+#result .card.rd .bar i{position:absolute;left:0;top:0;height:7px;border-radius:4px;background:var(--amber);width:68%}
+#result .card.rd .bar u{position:absolute;left:68%;top:0;height:7px;border-radius:0 4px 4px 0;background:var(--ok);width:calc(3% * var(--gain,1))}
+#result .btn{position:absolute;left:16px;right:16px;bottom:76px}
+#result .link{position:absolute;left:0;width:390px;bottom:36px;text-align:center;font:600 15.5px/22px "Fixel Text";color:var(--tx2)}
+
+/* ── 07 streak ── */
+#streak .top{position:absolute;left:22px;right:22px;top:66px;font:600 34px/40px "Fixel Display";letter-spacing:-.03em}
+#streak .hero{position:absolute;left:16px;right:16px;top:126px;height:168px;border-radius:28px;background:var(--s1);border:1px solid var(--line)}
+#streak .hero .num{position:absolute;left:24px;top:22px;font:600 92px/92px "Fixel Display";letter-spacing:-.05em;color:var(--amber)}
+#streak .hero .cap2{position:absolute;left:26px;top:120px;font:500 16px/22px "Fixel Text";color:var(--tx2)}
+#streak .hero .cap2 b{color:var(--tx);font-weight:600}
+#streak .dots{position:absolute;right:22px;top:30px;width:150px;display:grid;grid-template-columns:repeat(7,1fr);gap:7px}
+#streak .dots i{width:15px;height:15px;border-radius:5px;background:var(--amber)}
+#streak .dots i.o{background:var(--s3)}
+#streak .dots i.t{background:var(--tx)}
+#streak .wk{position:absolute;left:16px;right:16px;top:306px;height:286px;border-radius:28px;background:var(--s1);border:1px solid var(--line);padding:20px 22px}
+#streak .wk h4{font:600 19px/24px "Fixel Display";letter-spacing:-.015em}
+#streak .wk h4 span{float:right;font:500 14px/24px "Fixel Text";color:var(--tx2)}
+#streak .bars{position:absolute;left:22px;right:22px;bottom:20px;height:196px;display:flex;gap:11px;align-items:flex-end}
+#streak .bars div{flex:1;text-align:center;font:600 12.5px/16px "Fixel Text";color:var(--tx2)}
+#streak .bars div b{display:block;font:600 13px/18px "Fixel Display";color:var(--tx);margin-bottom:5px}
+#streak .bars div i{display:block;border-radius:9px;background:var(--s3);margin-bottom:9px;height:calc(var(--h) * var(--grow,1) * 1px)}
+#streak .bars div.on i{background:var(--amber)}
+#streak .bars div.on{color:var(--amber)}
+#streak .tiles{position:absolute;left:16px;right:16px;top:604px;display:flex;gap:10px}
+#streak .tile{flex:1;height:110px;border-radius:24px;background:var(--s1);border:1px solid var(--line);padding:18px 20px}
+#streak .tile p{font:500 14px/18px "Fixel Text";color:var(--tx2)}
+#streak .tile b{display:block;margin-top:8px;font:600 38px/42px "Fixel Display";letter-spacing:-.035em}
+#streak .tile b small{font:500 17px/42px "Fixel Display";color:var(--tx2);letter-spacing:0;margin-left:3px}
+</style>
+</head>
+<body data-screen="home">
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <!-- знак Doctrina: стійка + дуга прогресу, разом читаються як «D» -->
+    <symbol id="mark" viewBox="0 0 64 64">
+      <rect x="11" y="9" width="10" height="46" rx="5" fill="#F2F4F8"/>
+      <path d="M30 14 H33.5 A18 18 0 0 1 33.5 50" fill="none" stroke="#FFB547" stroke-width="10" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="flame" viewBox="0 0 24 24">
+      <path d="M12.4 2.2c.5 3.4-1.3 5.2-3 7.1C7.8 11 6.5 12.800 6.500 15.300a5.600 5.600 0 0 0 11.200 0c0-2.100-.9-3.700-1.900-5-.5 1.100-1.100 1.800-2 2.300.3-3.800-.1-7.600-1.400-10.400Z" fill="#FFB547"/>
+    </symbol>
+    <symbol id="x" viewBox="0 0 24 24"><path d="M6.500 6.500l11 11M17.500 6.500l-11 11" stroke="#F2F4F8" stroke-width="2.200" stroke-linecap="round" fill="none"/></symbol>
+    <symbol id="chev" viewBox="0 0 20 20"><path d="M7.500 4.500L13 10l-5.500 5.500" stroke="#5B6477" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" fill="none"/></symbol>
+    <symbol id="sysicons" viewBox="0 0 78 14">
+      <rect x="0" y="9" width="3.200" height="5" rx="1" fill="#F2F4F8"/><rect x="5" y="6.500" width="3.200" height="7.500" rx="1" fill="#F2F4F8"/>
+      <rect x="10" y="3.500" width="3.200" height="10.500" rx="1" fill="#F2F4F8"/><rect x="15" y="0.500" width="3.200" height="13.500" rx="1" fill="#F2F4F8"/>
+      <path d="M26 5.200a11 11 0 0 1 15.600 0M28.600 8.200a7.200 7.200 0 0 1 10.400 0" stroke="#F2F4F8" stroke-width="2.100" stroke-linecap="round" fill="none"/>
+      <circle cx="33.800" cy="11.900" r="1.700" fill="#F2F4F8"/>
+      <rect x="49.700" y="0.900" width="23.600" height="12.200" rx="3.800" stroke="#F2F4F8" stroke-opacity=".45" stroke-width="1.200" fill="none"/>
+      <rect x="51.600" y="2.800" width="16.500" height="8.400" rx="2.100" fill="#F2F4F8"/>
+      <path d="M75.300 5v4c.9-.3 1.500-1.100 1.500-2s-.6-1.700-1.500-2Z" fill="#F2F4F8" fill-opacity=".5"/>
+    </symbol>
+  </defs>
+</svg>
+
+<!-- ───────── 01 SPLASH ───────── -->
+<section class="screen" id="splash">
+  <div class="status"><div class="time">23:47</div><svg width="78" height="14"><use href="#sysicons"/></svg></div>
+  <div class="lock">
+    <svg class="mark"><use href="#mark"/></svg>
+    <div class="word">Doctrina</div>
+  </div>
+  <div class="sub">Підготовка до КРОК</div>
+  <div class="homebar"></div>
+</section>
+
+<!-- ───────── 02 HOME ───────── -->
+<section class="screen" id="home">
+  <div class="status"><div class="time">23:47</div><svg width="78" height="14"><use href="#sysicons"/></svg></div>
+  <div class="hdr">
+    <div class="hello">Добрий вечір,</div>
+    <div class="name">Андрію</div>
+    <div class="streakpill"><svg width="22" height="22"><use href="#flame"/></svg><span id="homeStreak">12</span><small>днів</small></div>
+  </div>
+
+  <div class="exam">
+    <span class="tag">КРОК 2</span>
+    <div class="lbl">До іспиту</div>
+    <div class="days">14<span>днів</span></div>
+    <svg class="ring" viewBox="0 0 124 124" style="--c:320.4;--p:.68" id="homeRing">
+      <circle class="trk" cx="62" cy="62" r="51" fill="none" stroke-width="11"/>
+      <circle class="val" cx="62" cy="62" r="51" fill="none" stroke-width="11" transform="rotate(-90 62 62)"/>
+    </svg>
+    <div class="ringtx"><b id="homeRingTx">68%</b><i>готовність</i></div>
+    <div class="cont">
+      <p><b>Невідкладні стани</b> · питання 7 з 20</p>
+      <div class="btn">Продовжити тест</div>
+    </div>
+  </div>
+
+  <div class="sec">Розділи<span>Усі</span></div>
+  <div class="list">
+    <div class="row">
+      <svg class="mini ring" viewBox="0 0 42 42" style="--c:106.800;--p:.78"><circle class="trk" cx="21" cy="21" r="17" fill="none" stroke-width="4.500"/><circle class="val" cx="21" cy="21" r="17" fill="none" stroke-width="4.500" transform="rotate(-90 21 21)"/></svg>
+      <div class="pc">78</div><div class="t">Невідкладні стани</div><div class="m">187 з 240 питань</div>
+      <svg class="chev" width="20" height="20"><use href="#chev"/></svg>
+    </div>
+    <div class="row">
+      <svg class="mini ring" viewBox="0 0 42 42" style="--c:106.800;--p:.64"><circle class="trk" cx="21" cy="21" r="17" fill="none" stroke-width="4.500"/><circle class="val" cx="21" cy="21" r="17" fill="none" stroke-width="4.500" transform="rotate(-90 21 21)"/></svg>
+      <div class="pc">64</div><div class="t">Терапія</div><div class="m">538 з 840 питань</div>
+      <svg class="chev" width="20" height="20"><use href="#chev"/></svg>
+    </div>
+    <div class="row">
+      <svg class="mini ring" viewBox="0 0 42 42" style="--c:106.800;--p:.52"><circle class="trk" cx="21" cy="21" r="17" fill="none" stroke-width="4.500"/><circle class="val" cx="21" cy="21" r="17" fill="none" stroke-width="4.500" transform="rotate(-90 21 21)"/></svg>
+      <div class="pc">52</div><div class="t">Хірургія</div><div class="m">312 з 600 питань</div>
+      <svg class="chev" width="20" height="20"><use href="#chev"/></svg>
+    </div>
+    <div class="row">
+      <svg class="mini ring" viewBox="0 0 42 42" style="--c:106.800;--p:.71"><circle class="trk" cx="21" cy="21" r="17" fill="none" stroke-width="4.500"/><circle class="val" cx="21" cy="21" r="17" fill="none" stroke-width="4.500" transform="rotate(-90 21 21)"/></svg>
+      <div class="pc">71</div><div class="t">Педіатрія</div><div class="m">341 з 480 питань</div>
+      <svg class="chev" width="20" height="20"><use href="#chev"/></svg>
+    </div>
+  </div>
+
+  <div class="nav">
+    <div class="on"><svg width="26" height="26" viewBox="0 0 26 26"><path d="M4.500 11.300 13 4.300l8.500 7v8.200a2 2 0 0 1-2 2h-3.700v-6h-5.600v6H6.500a2 2 0 0 1-2-2Z" fill="#FFB547"/></svg>Головна</div>
+    <div><svg width="26" height="26" viewBox="0 0 26 26"><rect x="5" y="4" width="16" height="18" rx="3.500" stroke="#5B6477" stroke-width="2.100" fill="none"/><path d="M9.300 10h7.400M9.300 14h7.400M9.300 18h4.200" stroke="#5B6477" stroke-width="2.100" stroke-linecap="round"/></svg>Тести</div>
+    <div><svg width="26" height="26" viewBox="0 0 26 26"><path d="M6 21V13.500M13 21V5M20 21V10" stroke="#5B6477" stroke-width="2.600" stroke-linecap="round"/></svg>Статистика</div>
+    <div><svg width="26" height="26" viewBox="0 0 26 26"><circle cx="13" cy="9.200" r="4.200" stroke="#5B6477" stroke-width="2.100" fill="none"/><path d="M5 21.500c1-4 4.200-5.800 8-5.800s7 1.800 8 5.800" stroke="#5B6477" stroke-width="2.100" stroke-linecap="round" fill="none"/></svg>Профіль</div>
+  </div>
+  <div class="homebar"></div>
+</section>
+
+<!-- ───────── 03–05 QUESTION ───────── -->
+<section class="screen" id="question">
+  <div class="body" id="qBody">
+    <p class="stem">Чоловік 24 років через 5 хвилин після укусу бджоли: утруднене дихання, генералізована кропив’янка, АТ 70/40 мм рт. ст.</p>
+    <p class="ask">Який препарат слід ввести першочергово?</p>
+    <div class="opts" id="qOpts">
+      <div class="opt a"><span class="l">A</span>Епінефрин 0,5 мг внутрішньом’язово
+        <svg class="ck" viewBox="0 0 26 26"><circle cx="13" cy="13" r="13" fill="#3DDC97"/><path d="M7.600 13.400l3.600 3.600 7.200-7.600" stroke="#04150D" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg></div>
+      <div class="opt"><span class="l">B</span>Дексаметазон внутрішньовенно</div>
+      <div class="opt"><span class="l">C</span>Хлоропірамін внутрішньом’язово</div>
+      <div class="opt"><span class="l">D</span>Сальбутамол інгаляційно</div>
+      <div class="opt"><span class="l">E</span>Допамін внутрішньовенно</div>
+    </div>
+  </div>
+
+  <div class="cap"></div>
+  <div class="status"><div class="time">23:47</div><svg width="78" height="14"><use href="#sysicons"/></svg></div>
+  <div class="top">
+    <div class="iconbtn"><svg width="24" height="24"><use href="#x"/></svg></div>
+    <div class="ttl">Невідкладні стани</div>
+    <div class="timer"><svg width="20" height="20" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.600" stroke="#FFB547" stroke-width="2" fill="none"/><path d="M10 5.800V10l2.800 1.800" stroke="#FFB547" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg><span id="qTimer">00:42</span></div>
+  </div>
+  <div class="prog">
+    <div class="n">Питання 7 <span>з 20</span><em>6 правильних</em></div>
+    <div class="segs" id="qSegs"></div>
+  </div>
+
+  <div class="sheet" id="qSheet">
+    <h3><svg width="26" height="26" viewBox="0 0 26 26"><circle cx="13" cy="13" r="13" fill="#3DDC97"/><path d="M7.600 13.400l3.600 3.600 7.200-7.600" stroke="#04150D" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>Правильно</h3>
+    <p><b>Епінефрин в/м</b> у передньолатеральну поверхню стегна — перша лінія при анафілаксії. Без ефекту — повторити через 5–15 хв.</p>
+    <div class="src">Джерело: WAO 2020 · Resuscitation Council UK 2021</div>
+    <div class="btn">Далі</div>
+  </div>
+  <div class="homebar"></div>
+</section>
+
+<!-- ───────── 06 RESULT ───────── -->
+<section class="screen" id="result">
+  <div class="status"><div class="time">23:58</div><svg width="78" height="14"><use href="#sysicons"/></svg></div>
+  <div class="top">
+    <div class="iconbtn"><svg width="24" height="24"><use href="#x"/></svg></div>
+    <div class="ttl">Невідкладні стани · результат</div>
+  </div>
+  <svg class="ring" viewBox="0 0 244 244" style="--c:678.600;--p:.95" id="resRing">
+    <circle class="trk" cx="122" cy="122" r="108" fill="none" stroke-width="16"/>
+    <circle class="val" cx="122" cy="122" r="108" fill="none" stroke-width="16" transform="rotate(-90 122 122)"/>
+  </svg>
+  <div class="ringtx"><b><span id="resPct">95</span><sup>%</sup></b><i><u id="resN">19</u> з 20</i></div>
+  <h2>Майже бездоганно</h2>
+  <div class="cards">
+    <div class="card st">
+      <div class="fl"><svg width="26" height="26"><use href="#flame"/></svg></div>
+      <div class="t">+1 день серії</div><div class="m">Не зупиняйся</div>
+      <div class="big"><span id="resStreak">13</span><small>днів</small></div>
+    </div>
+    <div class="card rd">
+      <div class="t">Готовність до КРОК 2</div>
+      <div class="v"><s>68%</s><svg width="22" height="16" viewBox="0 0 22 16"><path d="M2 8h17M13.500 2.500 19 8l-5.500 5.500" stroke="#8A93A6" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg><em id="resReady">71%</em></div>
+      <div class="bar"><i></i><u></u></div>
+    </div>
+  </div>
+  <div class="btn">Наступний тест</div>
+  <div class="link">Переглянути помилку</div>
+  <div class="homebar"></div>
+</section>
+
+<!-- ───────── 07 STREAK ───────── -->
+<section class="screen" id="streak">
+  <div class="status"><div class="time">23:58</div><svg width="78" height="14"><use href="#sysicons"/></svg></div>
+  <div class="top">Серія</div>
+  <div class="hero">
+    <div class="num" id="stNum">13</div>
+    <div class="cap2"><b>днів поспіль</b> · рекорд 21</div>
+    <div class="dots" id="stDots"></div>
+  </div>
+  <div class="wk">
+    <h4>Цей тиждень<span>питань за день</span></h4>
+    <div class="bars" id="stBars">
+      <div style="--h:62"><b>24</b><i></i>Пн</div>
+      <div style="--h:94"><b>36</b><i></i>Вт</div>
+      <div style="--h:52"><b>20</b><i></i>Ср</div>
+      <div style="--h:104"><b>40</b><i></i>Чт</div>
+      <div style="--h:73"><b>28</b><i></i>Пт</div>
+      <div style="--h:42"><b>16</b><i></i>Сб</div>
+      <div class="on" style="--h:52"><b>20</b><i></i>Нд</div>
+    </div>
+  </div>
+  <div class="tiles">
+    <div class="tile"><p>Питань за тиждень</p><b>184</b></div>
+    <div class="tile"><p>Точність</p><b>87<small>%</small></b></div>
+  </div>
+  <div class="nav">
+    <div><svg width="26" height="26" viewBox="0 0 26 26"><path d="M4.500 11.300 13 4.300l8.500 7v8.200a2 2 0 0 1-2 2h-3.700v-6h-5.600v6H6.500a2 2 0 0 1-2-2Z" stroke="#5B6477" stroke-width="2.100" stroke-linejoin="round" fill="none"/></svg>Головна</div>
+    <div><svg width="26" height="26" viewBox="0 0 26 26"><rect x="5" y="4" width="16" height="18" rx="3.500" stroke="#5B6477" stroke-width="2.100" fill="none"/><path d="M9.300 10h7.400M9.300 14h7.400M9.300 18h4.200" stroke="#5B6477" stroke-width="2.100" stroke-linecap="round"/></svg>Тести</div>
+    <div class="on"><svg width="26" height="26" viewBox="0 0 26 26"><path d="M6 21V13.500M13 21V5M20 21V10" stroke="#FFB547" stroke-width="2.600" stroke-linecap="round"/></svg>Статистика</div>
+    <div><svg width="26" height="26" viewBox="0 0 26 26"><circle cx="13" cy="9.200" r="4.200" stroke="#5B6477" stroke-width="2.100" fill="none"/><path d="M5 21.500c1-4 4.200-5.800 8-5.800s7 1.800 8 5.800" stroke="#5B6477" stroke-width="2.100" stroke-linecap="round" fill="none"/></svg>Профіль</div>
+  </div>
+  <div class="homebar"></div>
+</section>
+
+<script>
+// сегменти прогресу тесту: 6 пройдено, 7-й поточний
+(function(){
+  const s=document.getElementById('qSegs');
+  for(let i=0;i<20;i++){const e=document.createElement('i'); if(i<6)e.className='done'; else if(i===6)e.className='cur'; s.appendChild(e);}
+  const d=document.getElementById('stDots');
+  // 3 тижні: останні 13 днів поспіль, сьогодні — білий
+  for(let i=0;i<21;i++){const e=document.createElement('i'); if(i<8)e.className=(i===3||i===4||i===5||i===6)?'':'o'; if(i<3)e.className='o'; if(i===7)e.className='o'; if(i===20)e.className='t'; d.appendChild(e);}
+})();
+
+/* Керування для покадрового рендеру.
+   setScene({screen:'home'|'splash'|'question'|'result'|'streak',
+             sel:0..1, rev:0..1,            // питання: натиск A, перевірка
+             ring:0..1, pct:число,          // home: кільце готовності (ring) і підпис (pct)
+             resRing:0..1, resPct, resN,    // result: кільце, відсоток, «N з 20»
+             gain:0..1,                     // result: приріст готовності 68→71
+             grow:0..1,                     // streak: ріст стовпчиків
+             timer:'00:42'})                                               */
+window.setScene=function(o){
+  o=o||{}; const r=document.documentElement.style, $=id=>document.getElementById(id);
+  if(o.screen) document.body.dataset.screen=o.screen;
+  if(o.sel!=null) r.setProperty('--sel',o.sel);
+  if(o.rev!=null) r.setProperty('--rev',o.rev);
+  if(o.ring!=null) $('homeRing').style.setProperty('--p',o.ring);
+  if(o.pct!=null) $('homeRingTx').textContent=Math.round(o.pct)+'%';
+  if(o.resRing!=null) $('resRing').style.setProperty('--p',o.resRing);
+  if(o.resPct!=null) $('resPct').textContent=Math.round(o.resPct);
+  if(o.resN!=null) $('resN').textContent=Math.round(o.resN);
+  if(o.gain!=null) r.setProperty('--gain',o.gain);
+  if(o.grow!=null) r.setProperty('--grow',o.grow);
+  if(o.timer!=null) $('qTimer').textContent=o.timer;
+  measure();
+};
+// наскільки зсунути вміст, щоб усі варіанти вмістилися над шторкою пояснення
+function measure(){
+  if(document.body.dataset.screen!=='question') return;
+  const r=document.documentElement.style;
+  const body=document.getElementById('qBody'), opts=document.getElementById('qOpts'), sheet=document.getElementById('qSheet');
+  const bottom=body.offsetTop+opts.offsetTop+opts.offsetHeight;      // низ варіантів без зсуву
+  const room=844-sheet.offsetHeight-6;                               // верх шторки
+  const top=body.offsetTop+opts.offsetTop;                           // верх варіантів без зсуву
+  r.setProperty('--scroll',Math.max(0,bottom-room,top-192)+'px');   // питання ховається під шапку, варіант A лишається видимим
+}
+// стан із адреси: screens.html#screen=question&sel=1&rev=1
+(function(){
+  const p=new URLSearchParams(location.hash.slice(1)); const o={};
+  for(const [k,v] of p) o[k]=isNaN(+v)?v:+v;
+  document.fonts.ready.then(()=>{ window.setScene(o); document.body.dataset.ready='1'; });
+})();
+</script>
+</body>
+</html>
