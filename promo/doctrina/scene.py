@@ -381,6 +381,25 @@ def station_lights(z):
     area_light('key', (-6, -8, z + 6), (math.radians(60), 0, math.radians(-35)), 900, (1, .96, .9), 6)
     area_light('rim', (5, 6, z + 4), (math.radians(-60), 0, math.radians(145)), 700, (.6, .9, 1), 5)
 
+def trace(curve_obj, pts, f0, f1, head, interp='LINEAR'):
+    """Draw a polyline at constant speed along its length; the head dot rides the tip."""
+    import bisect
+    curve_obj.data.bevel_factor_mapping_end = 'SPLINE'
+    curve_obj.data.bevel_factor_mapping_start = 'SPLINE'
+    cum = [0.0]
+    for a, b in zip(pts, pts[1:]):
+        cum.append(cum[-1] + math.dist(a, b))
+    L = cum[-1]
+    A.ease_move(curve_obj.data, 'bevel_factor_end', f0, f1, 0.0, 1.0, profile='linear')
+    for f in range(f0, f1 + 1):
+        u = (f - f0) / (f1 - f0); d = u * L
+        i = min(max(bisect.bisect_left(cum, d) - 1, 0), len(pts) - 2)
+        t = 0 if cum[i + 1] == cum[i] else (d - cum[i]) / (cum[i + 1] - cum[i])
+        p = [pts[i][k] + (pts[i + 1][k] - pts[i][k]) * t for k in range(3)]
+        for k in range(3):
+            kv(head, 'location', f, p[k], k, 'LINEAR')
+    return cum, L
+
 def ecg(x, peaks, amp=1.0):
     y = 0.0
     for p in peaks:
@@ -436,21 +455,19 @@ def build():
     z0 = 0.0
     peaks = [-3.2, 0.2, 3.6]
     xs = [-6.0 + 12.0 * i / 899 for i in range(900)]
-    line = poly_curve([[(x, -0.2, z0 + ecg(x, peaks)) for x in xs]], bevel=0.035, name='ECG')
+    pts1 = [(x, -0.2, z0 + ecg(x, peaks)) for x in xs]
+    line = poly_curve([pts1], bevel=0.035, name='ECG')
     lm = mat_em(CORAL, 4.0, 'ecg', 1.0); line.data.materials.append(lm)
     t0, t1 = 0.4, 5.6
-    draw_on(line, F(t0), F(t1), 'linear')
-    A.ease_move(line.data, 'bevel_factor_start', F(t0 + 1.6), F(t1 + 1.6), 0.0, 1.0, profile='linear')
     bpy.ops.mesh.primitive_uv_sphere_add(radius=0.09, segments=24, ring_count=12)
     head = bpy.context.active_object; head.name = 'ECG_HEAD'
     hm = mat_em(WHITE, 12.0, 'head', 1.0); head.data.materials.append(hm)
-    for f in range(F(t0), F(t1) + 1):
-        u = (f - F(t0)) / (F(t1) - F(t0)); x = -6 + 12 * u
-        kv(head, 'location', f, x, 0, 'LINEAR'); kv(head, 'location', f, -0.2, 1, 'LINEAR')
-        kv(head, 'location', f, z0 + ecg(x, peaks), 2, 'LINEAR')
+    cum1, L1 = trace(line, pts1, F(t0), F(t1), head)
+    A.ease_move(line.data, 'bevel_factor_start', F(t0 + 1.6), F(t1 + 1.6), 0.0, 1.0, profile='linear')
     peak_t = []
     for p in peaks:
-        ts = t0 + (p + 6) / 12 * (t1 - t0); peak_t.append(ts)
+        ip = min(range(len(xs)), key=lambda i: abs(xs[i] - p))
+        ts = t0 + cum1[ip] / L1 * (t1 - t0); peak_t.append(ts)
         beats.append((ts, 'heart'))
         strength_key(lm, F(ts) - 2, 4.0); strength_key(lm, F(ts), 14.0); strength_key(lm, F(ts) + 8, 4.0)
     alpha(lm, F(5.7), F(6.3), 1.0, 0.0, EASE_EXIT)
@@ -535,7 +552,10 @@ def build():
             seg(o, 'rotation_euler', fb, fp, rot0[ax], rot0[ax] + spin[ax], EASE_SOFT, ax)
             seg(o, 'rotation_euler', fp, fo, rot0[ax] + spin[ax], (0, 0, -a_end)[ax], EASE_IO, ax)
             seg(o, 'scale', fp, fo, 1.0, scl, EASE_IO, ax)
-        A.key_vector(o, 'color', fb, col[:3]); kv(o, 'color', fb, 0.55, 3); kv(o, 'color', fp, 0.55, 3)
+        A.key_vector(o, 'color', fb, col[:3]); kv(o, 'color', fb - 1, 0.0, 3, 'CONSTANT'); kv(o, 'color', fb, 0.55, 3); kv(o, 'color', fp, 0.55, 3)
+        if True:
+            o.hide_render = True
+            o.keyframe_insert('hide_render', frame=fb - 2); o.hide_render = False; o.keyframe_insert('hide_render', frame=fb - 1)
         if in_ring:
             A.key_vector(o, 'color', fo, MINT[:3]); kv(o, 'color', fo, 1.3, 3); kv(o, 'color', fo + 30, 0.85, 3)
         else:
@@ -832,20 +852,18 @@ def build():
     def base5(x):
         u = (x + 5.6) / 11.2
         return -6.0 + 6.6 * (u ** 1.35)
-    line5 = poly_curve([[(x, -0.3, z5 + base5(x) + ecg(x, peaks5, 0.8)) for x in xs5]], 0.045, 'ECG5')
+    pts5 = [(x, -0.3, z5 + base5(x) + ecg(x, peaks5, 0.8)) for x in xs5]
+    line5 = poly_curve([pts5], 0.045, 'ECG5')
     l5m = mat_em(MINT, 4.0, 'ecg5', 1.0); line5.data.materials.append(l5m)
     t5a, t5b = 44.5, 51.2
-    draw_on(line5, F(t5a), F(t5b), 'linear')
-    p5t = []
-    for p in peaks5:
-        ts = t5a + (p + 5.6) / 11.2 * (t5b - t5a); p5t.append(ts); beats.append((ts, 'heart2'))
-        strength_key(l5m, F(ts) - 2, 4.0); strength_key(l5m, F(ts), 10.0); strength_key(l5m, F(ts) + 8, 4.0)
     bpy.ops.mesh.primitive_uv_sphere_add(radius=0.11, segments=24, ring_count=12)
     head5 = bpy.context.active_object; h5m = mat_em(WHITE, 12, 'head5', 1.0); head5.data.materials.append(h5m)
-    for f in range(F(t5a), F(t5b) + 1):
-        u = (f - F(t5a)) / (F(t5b) - F(t5a)); x = -5.6 + 11.2 * u
-        kv(head5, 'location', f, x, 0, 'LINEAR'); kv(head5, 'location', f, -0.3, 1, 'LINEAR')
-        kv(head5, 'location', f, z5 + base5(x) + ecg(x, peaks5, 0.8), 2, 'LINEAR')
+    cum5, L5 = trace(line5, pts5, F(t5a), F(t5b), head5)
+    p5t = []
+    for p in peaks5:
+        ip = min(range(len(xs5)), key=lambda i: abs(xs5[i] - p))
+        ts = t5a + cum5[ip] / L5 * (t5b - t5a); p5t.append(ts); beats.append((ts, 'heart2'))
+        strength_key(l5m, F(ts) - 2, 4.0); strength_key(l5m, F(ts), 10.0); strength_key(l5m, F(ts) + 8, 4.0)
     alpha(h5m, F(t5b), F(t5b) + 6, 1.0, 0.0, EASE_EXIT)
     alpha(l5m, F(51.6), F(52.2), 1.0, 0.0, EASE_EXIT)
     w1 = line_words('Не зубри.', 1.05, 0, z5 + 6.4, color=WHITE, weight=600)
