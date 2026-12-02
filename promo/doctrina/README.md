@@ -35,6 +35,20 @@ ffmpeg -framerate 30 -i frames/f_%04d.png -i soundtrack.wav \
 
 Змінні середовища: `PROMO_PCT` (відсоток роздільності), `PROMO_SPP` (семпли, типово 14), `PROMO_OUT` (тека кадрів), `PROMO_COMP=0` (вимкнути компоузинг).
 
+## Дизайн і рух (версія 2)
+
+- Скіли дизайну: `impeccable` ([pbakaus/impeccable](https://github.com/pbakaus/impeccable)), `taste-skill` ([Leonxlnx/taste-skill](https://github.com/Leonxlnx/taste-skill)), `apple-design` ([dickwu/apple-design-skill](https://github.com/dickwu/apple-design-skill)).
+  - Без «надзаголовка» над заголовком і без шаблону «велике число + дрібні підписи».
+  - Без фіолетового: один м'ятний акцент і кораловий колір для помилок.
+  - Режим іспиту показано інтерфейсом застосунку в рамці телефона, а не декоративним кільцем.
+  - Шрифт Geologica замість системного; трекінг залежить від кегля.
+- Скіли руху: `emil-design-eng`, `choreograph`, `review-animations`, `animation-vocabulary` ([emilkowalski/skills](https://github.com/emilkowalski/skills)), `motion-design` ([lottiefiles/motion-design-skill](https://github.com/lottiefiles/motion-design-skill)).
+  - Криві `cubic-bezier(0.23,1,0.32,1)` для появ і `(0.77,0,0.175,1)` для прольотів камери.
+  - Заголовки з'являються хвилею по словах із затримками, що скорочуються, від масштабу 0,94 разом із прозорістю.
+  - Виходи разом і швидші за появи.
+  - Підписи прив'язані до моменту, коли головний елемент «приземляється»: удар серця, перевертання картки, падіння буклета.
+  - На переходах — motion blur.
+
 ## Використані Blender-скіли
 
 Скіли спільноти встановлено в `~/.claude/skills`:
